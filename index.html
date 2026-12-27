@@ -252,7 +252,12 @@ function valida(S,p,a){
 /* de = índice de quem pediu; -1 quando o celular é compartilhado */
 function aplicar(m,de){
  const S=G.S,chefe=de<=0,daVez=S&&(de<=0||de===S.vez);
- if(m.a==='comecar'&&chefe&&G.tela==='sala'&&G.jogadores.length>=2){G.S=novoJogo(G.jogadores.map(j=>[j.nome,j.classe]));abrirTurno()}
+ if(m.a==='classe'&&G.tela==='sala'&&de>=0&&G.jogadores[de]){
+  const k=m.classe,j=G.jogadores[de];
+  if(k===j.classe)j.classe=null;
+  else if(Object.hasOwn(CLASSES,k)&&!G.jogadores.some(o=>o.classe===k))j.classe=k;
+ }
+ else if(m.a==='comecar'&&chefe&&G.tela==='sala'&&(modo==='local'?G.jogadores.length>=2:prontos())){G.S=novoJogo(G.jogadores.map(j=>[j.nome,j.classe]));abrirTurno()}
  else if(m.a==='iniciar'&&chefe&&G.tela==='abertura')G.tela='acao';
  else if(m.a==='jogar'&&G.tela==='acao'&&!G.res&&daVez){
   const x=m.acao,p=S.p[S.vez];
@@ -291,7 +296,7 @@ function abrirSala(salvo){
  if(semBroker()){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
  modo='host';eu=0;
  if(salvo){G=salvo.G;tokens=salvo.tokens;codigo=salvo.codigo}
- else{codigo=novoCodigo(5);tokens=['anfitriao'];G=novoEstado();G.jogadores=[{nome:limpaNome(eh.nome,0),classe:eh.classe}]}
+ else{codigo=novoCodigo(5);tokens=['anfitriao'];G=novoEstado();G.jogadores=[{nome:limpaNome(eh.nome,0),classe:null}]}
  online=new Set();conns=new Map();conectarHost();publicar();
 }
 function conectarHost(){
@@ -316,7 +321,7 @@ function receberNoHost(c,m){
   if(i<0){
    if(G.tela!=='sala'||tokens.length>=6){c.send({t:'recusado',motivo:G.tela!=='sala'?'A partida já começou.':'A sala está cheia.'});return}
    i=tokens.push(tk)-1;
-   G.jogadores.push({nome:limpaNome(m.nome,i),classe:Object.hasOwn(CLASSES,m.classe)?m.classe:'soldado'});
+   G.jogadores.push({nome:limpaNome(m.nome,i),classe:null});
   }
   c.tk=tk;conns.set(tk,c);online.add(tk);publicar();return;
  }
@@ -380,7 +385,13 @@ function telaAcao(){
 }
 const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Cada sobrevivente faz uma ação por turno.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite.</p></div></details>`;
 const fichaClasse=c=>`<p class="dim"><span class="ok">+1 ${CLASSES[c].pos.join(' e ')}</span>. <span class="bad">-2 ${CLASSES[c].neg.join(' e ')}</span>.<br>${CLASSES[c].pro}. ${CLASSES[c].con}.</p>`;
-const escolha=()=>`<div class="card"><input id="nome" value="${esc(eh.nome)}" maxlength="16" placeholder="Seu nome" aria-label="Seu nome"><select id="classe" aria-label="Sua classe">${Object.entries(CLASSES).map(([k,v])=>`<option value="${k}" ${k===eh.classe?'selected':''}>${v.n}</option>`).join('')}</select>${fichaClasse(eh.classe)}</div>`;
+const escolha=()=>`<input id="nome" value="${esc(eh.nome)}" maxlength="16" placeholder="Seu nome" aria-label="Seu nome">`;
+const prontos=()=>G.jogadores.length>=2&&G.jogadores.every(j=>j.classe);
+function listaClasses(){
+ return `<h3>Escolha sua classe</h3>`+Object.entries(CLASSES).map(([k,c])=>{
+  const dono=G.jogadores.findIndex(j=>j.classe===k),minha=dono===eu;
+  return `<button class="${minha?'sel':''}" data-a="classe" data-v="${k}" aria-pressed="${minha}" ${dono>=0&&!minha?'disabled':''}><div class="row"><b>${c.n}</b><span class="dim">${minha?'sua, toque para soltar':dono>=0?'com '+esc(G.jogadores[dono].nome):'livre'}</span></div>${fichaClasse(k)}</button>`}).join('');
+}
 const CAPA=`<h1>Sete noites</h1><p>O mundo acabou. Vocês têm uma casa cercada, pouca comida e uma semana até o resgate.</p>`;
 let localLista=Object.keys(CLASSES).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
 
@@ -410,8 +421,8 @@ function render(){
     if(localLista.length<6)h+=`<button data-a="add">Adicionar jogador</button>`;
     h+=`<button class="go" data-a="comecar">Começar o dia 1</button>`;
    }else{
-    h+=`<h2>Sala ${esc(modo==='host'?codigo:sala)}</h2><div class="card">${G.jogadores.map((j,i)=>`<div class="row"><b>${esc(j.nome)}</b><span class="dim">${CLASSES[j.classe].n}${G.online[i]===false?', desconectado':''}</span></div>`).join('')}</div>`;
-    if(modo==='host')h+=`<button data-a="copiar">Copiar o link para os amigos</button><p class="dim" style="overflow-wrap:anywhere">${esc(link())}</p><button class="go" data-a="comecar" ${G.jogadores.length<2?'disabled':''}>Começar com ${G.jogadores.length} jogadores</button><p class="dim">Deixe esta aba aberta e a tela ligada: seu celular é o servidor.</p>`;
+    h+=`<h2>Sala ${esc(modo==='host'?codigo:sala)}</h2><div class="card">${G.jogadores.map((j,i)=>`<div class="row"><b>${esc(j.nome)}</b><span class="dim">${j.classe?CLASSES[j.classe].n:'escolhendo...'}${G.online[i]===false?', desconectado':''}</span></div>${modo==='host'&&G.online[i]===false?`<button data-a="remover" data-v="${i}">Remover ${esc(j.nome)}</button>`:''}`).join('')}</div>`+listaClasses();
+    if(modo==='host')h+=`<button data-a="copiar">Copiar o link para os amigos</button><p class="dim" style="overflow-wrap:anywhere">${esc(link())}</p><button class="go" data-a="comecar" ${prontos()?'':'disabled'}>${G.jogadores.length<2?'Aguardando mais jogadores':prontos()?'Começar com '+G.jogadores.length+' jogadores':'Falta gente escolher a classe'}</button><p class="dim">Deixe esta aba aberta e a tela ligada: seu celular é o servidor.</p>`;
     else h+=`<p>Aguardando o anfitrião começar.</p>`;
    }
   }else if(G.tela==='abertura'){
@@ -460,6 +471,8 @@ app.addEventListener('click',e=>{
  if(a==='add'){localLista.push({nome:'Jogador '+(localLista.length+1),classe:'soldado'});return render()}
  if(a==='tirar'){localLista.splice(+v,1);return render()}
  if(a==='assumir'){UI.assumiu=vezKey();return render()}
+ if(a==='classe')return enviar({a,classe:v});
+ if(a==='remover'){const i=+v;if(modo==='host'&&G.tela==='sala'&&i>0&&!conectado(i)){tokens.splice(i,1);G.jogadores.splice(i,1);publicar()}return}
  if(a==='tipo'){UI.sel={tipo:v};return render()}
  if(a==='alvo'){UI.sel.alvo=UI.sel.tipo==='curar'?+v:v;return render()}
  if(a==='municao'){UI.sel.municao=!UI.sel.municao;return render()}
