@@ -134,6 +134,7 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 @keyframes sobe{from{transform:translateY(120px);opacity:0}}
 @keyframes entra{from{opacity:0}}
 @keyframes passa{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+.go.esperando{background:var(--card);color:var(--dim);box-shadow:none}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -811,7 +812,7 @@ function registrar(extra){
  const r={...(meuRegistro()||{nome:limpaNome(eh.nome,registros.size),classe:null,ts:Date.now()}),...extra};
  registros.set(meuId,r);pub('jogador/'+meuId,r);derivar();mudou();
 }
-function desligar(){clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();chats=new Map();ativacoes=new Map();lidas=0;painel=null;eu=-1}
+function desligar(){clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();chats=new Map();ativacoes=new Map();prontosMsg=new Map();lidas=0;painel=null;eu=-1}
 function conectar(comoAnfitriao,criar){
  log((criar?'criando':'entrando na')+' sala '+sala+' como '+(comoAnfitriao?'anfitrião':'convidado'));
  if(typeof mqtt==='undefined'){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
@@ -855,8 +856,8 @@ function conectar(comoAnfitriao,criar){
 function receber(t,texto){
  const [tipo,id]=t.split('/');
  try{
-  const mapa={voto:votos,plano:planos,ajuda:ajudas,chat:chats,ativar:ativacoes}[tipo];
-  if(mapa){const v=texto&&ler_msg(texto);if(v)mapa.set(id,v);else mapa.delete(id);if(estado){mudou();if(tipo==='voto')conferirVotacao();if(tipo==='ativar')conferirAtivacoes()}return}
+  const mapa={voto:votos,plano:planos,ajuda:ajudas,chat:chats,ativar:ativacoes,pronto:prontosMsg}[tipo];
+  if(mapa){const v=texto&&ler_msg(texto);if(v)mapa.set(id,v);else mapa.delete(id);if(estado){mudou();if(tipo==='voto')conferirVotacao();if(tipo==='ativar')conferirAtivacoes();if(tipo==='pronto')conferirProntos()}return}
   if(tipo==='online'){if(texto==='1'||id===meuId)presentes.add(id);else presentes.delete(id)}
   else if(tipo==='jogador'){
    if(!texto){const era=registros.delete(id);if(id===meuId&&era&&estado&&estado.tela==='sala'){desligar();modo='menu';menu='inicio';marcarSala('');aviso='O anfitrião removeu você da sala.';return render()}}
@@ -874,13 +875,13 @@ function receber(t,texto){
   if(!estado)return;
   derivar();
   if(estado.tela!=='sala'&&eu<0){aviso='A partida já começou.';G=null;return render()}
-  mudou();conferirAtivacoes();
+  mudou();conferirAtivacoes();conferirProntos();
  }catch(e){aviso='Recebi dados inválidos nesta sala.';render()}
 }
 
 
 /* ---------- v6: interação entre jogadores (um canal retido por jogador, sem disputa de escrita) ---------- */
-let votos=new Map(),planos=new Map(),ajudas=new Map(),chats=new Map(),ativacoes=new Map(),painel=null,lidas=0,ultimoDado='';
+let votos=new Map(),planos=new Map(),ajudas=new Map(),chats=new Map(),ativacoes=new Map(),prontosMsg=new Map(),painel=null,lidas=0,ultimoDado='';
 const chaveDil=()=>faseKey();
 const votoDe=id=>{const v=votos.get(id);return v&&v.k===chaveDil()?v.op:null};
 const humanosQueVotam=()=>G.S.p.filter((p,i)=>!p.bot&&conectado(i));
@@ -958,14 +959,14 @@ function telaIntro(){
  const regra=(i,t)=>`<div class="regra">${ic(i)}<p>${t}</p></div>`;
  return CAPA+`<div class="card">${regra('lua','Sobrevivam a 7 noites.')}${regra('classes','Todos escolhem à vista. No máximo 2 por ação.')}${regra('ajuda','Ajudar: +5 para o colega, -5 e -2 de vida para você.')}${regra('chat','Decisões em grupo: discutam, o voto é secreto.')}</div>`
  +escolhasIntro()
- +(comando()?`<button class="go" data-a="abrir">Começar</button>`:'<p class="dim">Aguardando o anfitrião.</p>');
+ +botaoSeguir('Começar');
 }
 function telaDilema(){
  const S=G.S,D=S.dil,X=DILEMAS[D.i],ops=opcoesDil(S);
  let h=topo(S)+`<div class="card dilema"><h2>${X.t}</h2><p>${X.x}</p>${X.pessoa?`<p class="rust">${X.dica}</p>`:''}</div>`;
  if(D.res){
   h+=`<div class="card"><h3>Venceu: ${esc(ops[D.op][0])}${D.empate?' (empate, decidido na sorte)':''}</h3><p>${esc(D.res)}</p>${ops.map((o,i)=>`<div class="row"><span>${esc(o[0])}</span><b>${+D.conta[i]} voto${D.conta[i]===1?'':'s'}</b></div>`).join('')}</div>`;
-  return h+(comando()?`<button class="go" data-a="seguir">Continuar</button>`:'<p class="dim">Aguardando o anfitrião.</p>');
+  return h+botaoSeguir('Continuar');
  }
  const botoes=meu=>ops.map((o,i)=>`<button class="${meu===i?'sel':''}" data-a="votar" data-v="${i}"><b>${esc(o[0])}</b>${o[1]?`<br><span class="dim">${o[1]}</span>`:''}</button>`).join('');
  if(modo==='local'){
@@ -1018,6 +1019,24 @@ function avisarFase(){
  el.className=fica?'':'passa';el.hidden=false;
  el.onclick=fica?e=>{if(e.target.closest('button'))el.hidden=true}:null;
  clearTimeout(UI.faseT);if(!fica)UI.faseT=setTimeout(()=>el.hidden=true,1500);
+}
+
+/* ---------- todos confirmam antes de avançar ---------- */
+const chavePronto=()=>`${G.S.cfg.pid}-${G.tela}-${G.S.dia}-${G.S.turno}`;
+const proximoPasso=()=>!G?.S?'':G.tela==='intro'?'abrir':G.tela==='dilema'&&G.S.dil.res?'seguir':G.tela==='resultado'?'avancar':G.tela==='noite'?'amanhecer':'';
+const estaPronto=id=>prontosMsg.get(id)?.k===chavePronto();
+const faltamProntos=()=>humanosQueVotam().filter(p=>!estaPronto(p.id));
+function conferirProntos(){
+ if(modo!=='host'||!ligado||!proximoPasso())return;
+ if(humanosQueVotam().length&&!faltamProntos().length)enviar({a:proximoPasso()});
+}
+/* no celular único é um botão só; em sala, cada um marca pronto */
+function botaoSeguir(rotulo){
+ if(modo==='local')return `<div class="rodape"><button class="go" data-a="${proximoPasso()}">${rotulo}</button></div>`;
+ const eu_ok=estaPronto(meuId),f=faltamProntos();
+ return `<div class="rodape"><button class="go ${eu_ok?'esperando':''}" data-a="pronto" aria-pressed="${eu_ok}">${eu_ok?'Esperando os outros':'Pronto'}</button></div>`
+ +(f.length?`<p class="dim">Falta: ${f.map(p=>esc(p.nome)).join(', ')}</p>`:'')
+ +(modo==='host'&&eu_ok&&f.length?`<button data-a="${proximoPasso()}">Avançar sem esperar</button>`:'');
 }
 
 /* ---------- objetivo secreto na tela ---------- */
@@ -1108,7 +1127,7 @@ function telaAcao(){
 function telaResultado(){
  const S=G.S,novo=chaveTela!==ultimoDado;ultimoDado=chaveTela;
  return topo(S)+(G.res||[]).map(r=>`<div class="card lance">${r.dado?`<div class="die ${novo?'rola ':''}${r.t<2?'bad':r.t>2?'ok':''}" title="dado ${+r.dado}${r.s.m.map(m=>`, ${esc(m[0])} ${sinal(+m[1])}`).join('')}">${+r.total}</div>`:'<div class="die dim">-</div>'}<div><b>${esc(S.p[r.i].nome)}</b> <span class="dim">${esc(r.rot)}</span><p>${esc(r.txt)}</p></div></div>`).join('')
- +(comando()?`<div class="rodape"><button class="go" data-a="avancar">Continuar</button></div>`:'<p class="dim">Aguardando o anfitrião.</p>');
+ +botaoSeguir('Continuar');
 }
 const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Todos escolhem a ação à vista do grupo, no máximo 2 na mesma, e o período se resolve de uma vez.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite.</p></div></details>`;
 const fichaClasse=c=>`<p class="dim"><span class="ok">+1 ${CLASSES[c].pos.join(' e ')}</span>. <span class="bad">-2 ${CLASSES[c].neg.join(' e ')}</span>.<br>${CLASSES[c].pro}. ${CLASSES[c].con}.</p>`;
@@ -1159,7 +1178,7 @@ function render(){
   else if(G.tela==='acao')h+=telaAcao();
   else if(G.tela==='resultado')h+=telaResultado();
   else if(G.tela==='noite'){
-   h+=topo(S)+`<div class="card"><h2>O que sobrou da noite</h2>${S.log.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`+grupo(S)+(comando()?`<button class="go" data-a="amanhecer">${S.dia===7?'Ver o nascer do sol':'Amanhecer'}</button>`:'<p>Aguardando o anfitrião.</p>');
+   h+=topo(S)+`<div class="card"><h2>O que sobrou da noite</h2>${S.log.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`+grupo(S)+botaoSeguir(S.dia===7?'Ver o nascer do sol':'Amanhecer');
   }else{
    const v=S.fim==='vitoria';
    h+=`<h1 class="${v?'ok':'bad'}">${v?'Sobreviveram':'A base caiu'}</h1><p>${v?'O helicóptero pousa no telhado. Sete noites ficaram para trás.':'Os mortos tomaram a casa no dia '+S.dia+'.'}</p>`+revelacao(S)+grupo(S);
@@ -1229,6 +1248,7 @@ app.addEventListener('click',e=>{
   }return}
  if(a==='abrir-urna'){urna().aberta=true;return render()}
  if(a==='votar'){if(modo==='local'){const u=urna();u.votos.push(+v);u.aberta=false;if(u.votos.length>=G.S.p.filter(p=>!p.bot).length)return enviar({a:'apurar',votos:u.votos});return render()}if(!ligado||eu<0)return;const r={k:chaveDil(),op:+v};votos.set(meuId,r);pub('voto/'+meuId,r);render();return conferirVotacao()}
+ if(a==='pronto'){if(!ligado||eu<0)return;const r=estaPronto(meuId)?null:{k:chavePronto()};if(r)prontosMsg.set(meuId,r);else prontosMsg.delete(meuId);pub('pronto/'+meuId,r);render();return conferirProntos()}
  if(a==='ajudar'){if(!ligado||eu<0)return;const r=regDe(ajudas,eu)?.alvo===+v?null:{k:faseKey(),alvo:+v};if(r)ajudas.set(meuId,r);else ajudas.delete(meuId);pub('ajuda/'+meuId,r);return render()}
  if(a==='tipo'||a==='alvo'){
   const quem=ator(G.S,planoAtual());if(quem===null)return;
