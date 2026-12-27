@@ -214,7 +214,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const TURNOS=['Manhã','Tarde','Noite'];
 const sinal=v=>v>0?'+'+v:''+v;
 const comando=()=>modo==='local'||modo==='host';
-const conectado=i=>i===0||online.has(tokens[i]);
+const ehBot=i=>String(tokens[i]||'').startsWith('bot-');
+const conectado=i=>i===0||ehBot(i)||online.has(tokens[i]);
 const vezKey=()=>G.S?`${G.S.dia}-${G.S.turno}-${G.S.vez}`:'';
 const pode=i=>modo==='local'||i===eu||(modo==='host'&&(!conectado(i)||UI.assumiu===vezKey()));
 const limpaNome=(n,i)=>String(n||'').trim().slice(0,16)||'Jogador '+(i+1);
@@ -255,9 +256,13 @@ function aplicar(m,de){
  if(m.a==='classe'&&G.tela==='sala'&&de>=0&&G.jogadores[de]){
   const k=m.classe,j=G.jogadores[de];
   if(k===j.classe)j.classe=null;
-  else if(Object.hasOwn(CLASSES,k)&&!G.jogadores.some(o=>o.classe===k))j.classe=k;
+  else if(Object.hasOwn(CLASSES,k)){
+   const o=G.jogadores.findIndex(x=>x.classe===k);
+   if(o<0)j.classe=k;
+   else if(ehBot(o)){const antiga=j.classe;j.classe=k;G.jogadores[o].classe=null;G.jogadores[o].classe=antiga||classeLivre()}
+  }
  }
- else if(m.a==='comecar'&&chefe&&G.tela==='sala'&&(modo==='local'?G.jogadores.length>=2:prontos())){G.S=novoJogo(G.jogadores.map(j=>[j.nome,j.classe]));abrirTurno()}
+ else if(m.a==='comecar'&&chefe&&G.tela==='sala'&&(modo==='local'?G.jogadores.length>=2:prontos())){G.S=novoJogo(G.jogadores.map(j=>[j.nome,j.classe]));if(modo==='host')G.S.p.forEach((p,i)=>p.bot=ehBot(i));abrirTurno()}
  else if(m.a==='iniciar'&&chefe&&G.tela==='abertura')G.tela='acao';
  else if(m.a==='jogar'&&G.tela==='acao'&&!G.res&&daVez){
   const x=m.acao,p=S.p[S.vez];
@@ -283,13 +288,49 @@ function enviar(m){
  aplicar(m,modo==='host'?0:-1);publicar();
 }
 
+/* ---------- bots (jogados pelo celular do anfitrião) ---------- */
+function acaoBot(S,i){
+ const p=S.p[i],C=CLASSES[p.c],n=vivos(S).length;
+ const ferido=S.p.map((q,j)=>[q,j]).filter(([q])=>!q.morto&&q.hp<CLASSES[q.c].hp*.45).sort((a,b)=>a[0].hp-b[0].hp)[0];
+ if(ferido&&S.r.remedio>0&&(p.c==='medico'||ferido[0].hp===0))return{tipo:'curar',alvo:ferido[1]};
+ if(S.turno===0){
+  if(S.r.agua<n*2.5&&S.r.agua<=S.r.comida)return{tipo:'agua'};
+  if(S.r.comida<n*2.5)return{tipo:'comida'};
+  return{tipo:S.r.agua<n*2.5?'agua':'sucata'};
+ }
+ if(S.turno===1){
+  if(p.hp<C.hp*.4)return{tipo:'descanso'};
+  if(C.pos.includes('obra')){
+   if(!S.obras.includes('torre')&&S.r.sucata>=5)return{tipo:'obra',alvo:'torre'};
+   if(S.r.sucata>=2)return{tipo:'obra',alvo:'barricada'};
+  }
+  const alvo=S.r.comida<n*2||S.r.agua<n*2?'mercado':S.r.remedio<2?'farmacia':S.r.sucata<6?'ferrovelho':'delegacia';
+  return{tipo:'busca',alvo};
+ }
+ if(C.pos.includes('obra')&&!C.pos.includes('combate')&&S.r.sucata>0)return{tipo:'reforcar'};
+ return{tipo:'lutar',municao:S.r.municao>0&&C.pos.includes('combate')};
+}
+let relogio=null;
+function agendarBot(){
+ clearTimeout(relogio);
+ if(modo!=='host'||!G||G.tela!=='acao'||!ehBot(G.S.vez))return;
+ relogio=setTimeout(()=>{
+  if(modo!=='host'||!G||G.tela!=='acao')return;
+  const i=G.S.vez;
+  if(!ehBot(i))return;
+  aplicar(G.res?{a:'avancar'}:{a:'jogar',acao:acaoBot(G.S,i)},i);publicar();
+ },G.res?2200:1000);
+}
+const classeLivre=()=>Object.keys(CLASSES).find(k=>!G.jogadores.some(j=>j.classe===k));
+function removerDaSala(i){tokens.splice(i,1);G.jogadores.splice(i,1)}
+
 /* ---------- rede ---------- */
 function publicar(){
  if(modo==='local'){gravar('local',G);mudou();return}
  G.online=tokens.map((t,i)=>conectado(i));
  gravar('host',{G,tokens,codigo});
  for(const [t,c] of conns)if(c.open)c.send({t:'estado',G,eu:tokens.indexOf(t)});
- mudou();
+ mudou();agendarBot();
 }
 const semBroker=()=>typeof Peer==='undefined';
 function abrirSala(salvo){
@@ -316,9 +357,10 @@ function conectarHost(){
 function receberNoHost(c,m){
  if(!m||typeof m!=='object')return;
  if(m.t==='entrar'){
-  const tk=String(m.token||'').slice(0,40);if(!tk||tk==='anfitriao')return;
+  const tk=String(m.token||'').slice(0,40);if(!tk||tk==='anfitriao'||tk.startsWith('bot-'))return;
   let i=tokens.indexOf(tk);
   if(i<0){
+   if(G.tela==='sala'&&tokens.length>=6){const b=tokens.findLastIndex((x,j)=>ehBot(j));if(b>0)removerDaSala(b)}
    if(G.tela!=='sala'||tokens.length>=6){c.send({t:'recusado',motivo:G.tela!=='sala'?'A partida já começou.':'A sala está cheia.'});return}
    i=tokens.push(tk)-1;
    G.jogadores.push({nome:limpaNome(m.nome,i),classe:null});
@@ -368,7 +410,7 @@ function telaAcao(){
   else h+=`<div class="card"><p>${esc(r.txt)}</p></div>`;
   return h+(meu?`<button class="go" data-a="avancar">Continuar</button>`:'')+`<details><summary>Ver o grupo</summary>${grupo(S)}</details>`;
  }
- if(!meu)return h+grupo(S)+(modo==='host'?`<button data-a="assumir">Jogar por ${esc(p.nome)} (se travou ou saiu)</button>`:'');
+ if(!meu)return h+grupo(S)+(modo==='host'&&!p.bot?`<button data-a="assumir">Jogar por ${esc(p.nome)} (se travou ou saiu)</button>`:'');
  h+=opcoes(S).map(([k,n,at])=>`<button class="${a.tipo===k?'sel':''}" data-a="tipo" data-v="${k}"><div class="row"><span>${n}</span>${at?`<span class="${sorte(S,p,at).v<0?'bad':'ok'}">sorte ${sinal(sorte(S,p,at).v)}</span>`:''}</div></button>`).join('');
  if(a.tipo==='busca')h+=`<h3>Onde?</h3>`+Object.entries(LOCAIS).map(([k,v])=>`<button class="${a.alvo===k?'sel':''}" data-a="alvo" data-v="${k}">${v[0]} <span class="dim">${v[1]}</span></button>`).join('');
  if(a.tipo==='obra')h+=`<h3>O quê?</h3>`+Object.entries(OBRAS).map(([k,o])=>{const feito=k!=='barricada'&&S.obras.includes(k);return `<button class="${a.alvo===k?'sel':''}" data-a="alvo" data-v="${k}" ${feito||S.r.sucata<custo(p,k)?'disabled':''}>${o.n}, ${feito?'pronta':custo(p,k)+' sucata'}<br><span class="dim">${o.d}</span></button>`}).join('');
@@ -389,8 +431,8 @@ const escolha=()=>`<input id="nome" value="${esc(eh.nome)}" maxlength="16" place
 const prontos=()=>G.jogadores.length>=2&&G.jogadores.every(j=>j.classe);
 function listaClasses(){
  return `<h3>Escolha sua classe</h3>`+Object.entries(CLASSES).map(([k,c])=>{
-  const dono=G.jogadores.findIndex(j=>j.classe===k),minha=dono===eu;
-  return `<button class="${minha?'sel':''}" data-a="classe" data-v="${k}" aria-pressed="${minha}" ${dono>=0&&!minha?'disabled':''}><div class="row"><b>${c.n}</b><span class="dim">${minha?'sua, toque para soltar':dono>=0?'com '+esc(G.jogadores[dono].nome):'livre'}</span></div>${fichaClasse(k)}</button>`}).join('');
+  const dono=G.jogadores.findIndex(j=>j.classe===k),minha=dono===eu,deBot=dono>=0&&G.jogadores[dono].bot;
+  return `<button class="${minha?'sel':''}" data-a="classe" data-v="${k}" aria-pressed="${minha}" ${dono>=0&&!minha&&!deBot?'disabled':''}><div class="row"><b>${c.n}</b><span class="dim">${minha?'sua, toque para soltar':dono>=0?'com '+esc(G.jogadores[dono].nome):'livre'}</span></div>${fichaClasse(k)}</button>`}).join('');
 }
 const CAPA=`<h1>Sete noites</h1><p>O mundo acabou. Vocês têm uma casa cercada, pouca comida e uma semana até o resgate.</p>`;
 let localLista=Object.keys(CLASSES).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
@@ -421,7 +463,7 @@ function render(){
     if(localLista.length<6)h+=`<button data-a="add">Adicionar jogador</button>`;
     h+=`<button class="go" data-a="comecar">Começar o dia 1</button>`;
    }else{
-    h+=`<h2>Sala ${esc(modo==='host'?codigo:sala)}</h2><div class="card">${G.jogadores.map((j,i)=>`<div class="row"><b>${esc(j.nome)}</b><span class="dim">${j.classe?CLASSES[j.classe].n:'escolhendo...'}${G.online[i]===false?', desconectado':''}</span></div>${modo==='host'&&G.online[i]===false?`<button data-a="remover" data-v="${i}">Remover ${esc(j.nome)}</button>`:''}`).join('')}</div>`+listaClasses();
+    h+=`<h2>Sala ${esc(modo==='host'?codigo:sala)}</h2><div class="card">${G.jogadores.map((j,i)=>`<div class="row"><b>${esc(j.nome)}</b><span class="dim">${j.classe?CLASSES[j.classe].n:'escolhendo...'}${G.online[i]===false?', desconectado':''}</span></div>${modo==='host'&&i>0&&(j.bot||G.online[i]===false)?`<button data-a="remover" data-v="${i}">Remover ${esc(j.nome)}</button>`:''}`).join('')}</div>`+(modo==='host'&&G.jogadores.length<6?`<button data-a="bot">Adicionar um bot</button>`:'')+listaClasses();
     if(modo==='host')h+=`<button data-a="copiar">Copiar o link para os amigos</button><p class="dim" style="overflow-wrap:anywhere">${esc(link())}</p><button class="go" data-a="comecar" ${prontos()?'':'disabled'}>${G.jogadores.length<2?'Aguardando mais jogadores':prontos()?'Começar com '+G.jogadores.length+' jogadores':'Falta gente escolher a classe'}</button><p class="dim">Deixe esta aba aberta e a tela ligada: seu celular é o servidor.</p>`;
     else h+=`<p>Aguardando o anfitrião começar.</p>`;
    }
@@ -466,13 +508,18 @@ app.addEventListener('click',e=>{
  if(a==='copiar'){const falhou=()=>{aviso='Não deu para copiar. Segure o link abaixo.';render()};return navigator.clipboard?navigator.clipboard.writeText(link()).then(()=>{aviso='Link copiado.';render()},falhou):falhou()}
  if(a==='sair'){
   if(!UI.confirma){UI.confirma=true;return render()}
-  if(peer)peer.destroy();peer=null;conHost=null;modo='menu';G=null;aviso='';UI={sel:{},fisico:false,confirma:false};chaveTela='';menu='inicio';sala='';marcarSala('');return render();
+  clearTimeout(relogio);if(peer)peer.destroy();peer=null;conHost=null;modo='menu';G=null;aviso='';UI={sel:{},fisico:false,confirma:false};chaveTela='';menu='inicio';sala='';marcarSala('');return render();
  }
  if(a==='add'){localLista.push({nome:'Jogador '+(localLista.length+1),classe:'soldado'});return render()}
  if(a==='tirar'){localLista.splice(+v,1);return render()}
  if(a==='assumir'){UI.assumiu=vezKey();return render()}
  if(a==='classe')return enviar({a,classe:v});
- if(a==='remover'){const i=+v;if(modo==='host'&&G.tela==='sala'&&i>0&&!conectado(i)){tokens.splice(i,1);G.jogadores.splice(i,1);publicar()}return}
+ if(a==='remover'){const i=+v;if(modo==='host'&&G.tela==='sala'&&i>0&&(ehBot(i)||!conectado(i))){removerDaSala(i);publicar()}return}
+ if(a==='bot'){
+  if(modo==='host'&&G.tela==='sala'&&G.jogadores.length<6){
+   let n=1;while(tokens.includes('bot-'+n))n++;
+   tokens.push('bot-'+n);G.jogadores.push({nome:'Bot '+n,classe:classeLivre(),bot:true});publicar();
+  }return}
  if(a==='tipo'){UI.sel={tipo:v};return render()}
  if(a==='alvo'){UI.sel.alvo=UI.sel.tipo==='curar'?+v:v;return render()}
  if(a==='municao'){UI.sel.municao=!UI.sel.municao;return render()}
