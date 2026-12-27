@@ -22,6 +22,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 button:disabled{opacity:.4}
 .go{background:var(--rust);border-color:var(--rust);color:#15100d;font-family:var(--display);font-size:19px;text-align:center}
 .alerta{border:2px solid var(--rust)}
+#diag{position:fixed;inset:0;background:rgba(0,0,0,.8);padding:16px;overflow:auto;z-index:9}
+#diag[hidden]{display:none}
+#diag textarea{font:12px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+#diag .card,#diag-abrir{max-width:448px;margin:0 auto}
+#diag-abrir{display:block;width:calc(100% - 32px);margin-bottom:24px;text-align:center;color:var(--dim)}
 .sel{border-color:var(--rust);box-shadow:inset 4px 0 0 var(--rust)}
 .res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
 .res div{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;color:var(--dim)}
@@ -36,6 +41,46 @@ details summary{cursor:pointer;color:var(--dim);padding:8px 0}
 </head>
 <body>
 <main id="app"></main>
+<div id="diag" hidden role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="card">
+<div class="row"><h3>Diagnóstico</h3><span class="dim">versão 4</span></div>
+<p class="dim">Copie e mande para quem hospeda. O texto inclui o código da sala.</p>
+<textarea id="diag-texto" readonly rows="16" aria-label="Registro de eventos"></textarea>
+<button id="diag-testar">Testar conexão com o servidor</button>
+<button id="diag-copiar" class="go">Copiar diagnóstico</button>
+<button id="diag-fechar">Fechar</button></div></div>
+<button id="diag-abrir">Diagnóstico de conexão (versão 4)</button>
+<script>
+const LOG=[];
+function log(m){
+ LOG.push(new Date().toLocaleTimeString('pt-BR')+'  '+m);if(LOG.length>150)LOG.shift();
+ const t=document.getElementById('diag-texto');if(t&&!document.getElementById('diag').hidden)t.value=relatorio();
+}
+const relatorio=()=>['Sete noites, versão 4','Endereço: '+location.href,'Navegador: '+navigator.userAgent,'Internet: '+(navigator.onLine?'sim':'não'),'Biblioteca MQTT: '+(typeof mqtt==='undefined'?'NÃO carregou':'carregada'),'',...LOG].join('\n');
+addEventListener('error',e=>log('ERRO: '+(e.message||'falha ao carregar '+(e.target&&e.target.src||'recurso'))),true);
+addEventListener('unhandledrejection',e=>log('ERRO: '+(e.reason&&e.reason.message||e.reason)));
+addEventListener('online',()=>log('internet voltou'));addEventListener('offline',()=>log('internet caiu'));
+document.addEventListener('visibilitychange',()=>log(document.hidden?'saiu da aba':'voltou para a aba'));
+{
+ const $=i=>document.getElementById(i);
+ $('diag-abrir').onclick=()=>{$('diag').hidden=false;$('diag-texto').value=relatorio()};
+ $('diag-fechar').onclick=()=>{$('diag').hidden=true};
+ $('diag-copiar').onclick=()=>{
+  const t=$('diag-texto');t.value=relatorio();
+  const manual=()=>{t.select();log('cópia automática falhou: segure o texto para copiar')};
+  navigator.clipboard?navigator.clipboard.writeText(t.value).then(()=>{$('diag-copiar').textContent='Copiado'},manual):manual();
+ };
+ $('diag-testar').onclick=()=>{
+  log('teste: abrindo WebSocket com broker.emqx.io:8084');
+  try{
+   const w=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt'),ini=Date.now();
+   const limite=setTimeout(()=>{log('teste: sem resposta em 10 s');w.close()},10000);
+   w.onopen=()=>{clearTimeout(limite);log('teste: OK, servidor alcançado em '+(Date.now()-ini)+' ms');w.close()};
+   w.onerror=()=>log('teste: FALHOU, a rede ou o navegador não alcançou o servidor');
+   w.onclose=e=>{clearTimeout(limite);log('teste: fechado, código '+e.code)};
+  }catch(e){log('teste: '+e.message)}
+ };
+}
+</script>
 <script id="engine">
 const CLASSES={
  soldado:{n:'Soldado',hp:10,com:2,bebe:1,pos:['combate','busca'],neg:['coleta','cuidado'],pro:'Causa +1 de dano à horda',con:'Come 2 rações por dia'},
@@ -324,7 +369,7 @@ const classeLivre=()=>Object.keys(CLASSES).find(k=>!G.jogadores.some(j=>j.classe
 const topico=t=>RAIZ+sala+'/'+t;
 /* tudo que chega é público: remove os caracteres que permitiriam injetar HTML */
 const ler_msg=t=>{try{return JSON.parse(t,(k,v)=>typeof v==='string'?v.replace(/[<>"'`&]/g,''):v)}catch(e){return null}};
-function pub(t,obj){if(cli)cli.publish(topico(t),obj===null?'':JSON.stringify(obj),{qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}})}
+function pub(t,obj){if(cli)cli.publish(topico(t),obj===null?'':JSON.stringify(obj),{qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}},(e,p)=>{if(e)log('envio de '+t.split('/')[0]+' FALHOU: '+e.message);else if(p&&p.reasonCode>=128)log('servidor recusou '+t.split('/')[0]+', motivo '+p.reasonCode)})}
 const meuRegistro=()=>registros.get(meuId);
 function publicarEstado(){
  estado.v=(estado.v||0)+1;
@@ -353,6 +398,7 @@ function registrar(extra){
 }
 function desligar(){clearTimeout(relogio);clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();eu=-1}
 function conectar(comoAnfitriao,criar){
+ log((criar?'criando':'entrando na')+' sala '+sala+' como '+(comoAnfitriao?'anfitrião':'convidado'));
  if(typeof mqtt==='undefined'){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
  desligar();modo=comoAnfitriao?'host':'guest';G=null;aviso='Conectando...';chaveTela='';
  const salvo=ler('sala-'+sala);
@@ -363,9 +409,14 @@ function conectar(comoAnfitriao,criar){
  cli=mqtt.connect(BROKER,{protocolVersion:5,clientId:'sn-'+meuId+'-'+novoCodigo(4),reconnectPeriod:2000,connectTimeout:10000,
   will:{topic:topico('online/'+meuId),payload:'0',qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}}});
  const eu_mesmo=cli;
+ cli.on('reconnect',()=>log('tentando reconectar'));
+ cli.on('offline',()=>log('cliente offline'));
+ cli.on('disconnect',p=>log('servidor desconectou, motivo '+(p&&p.reasonCode)));
  cli.on('connect',()=>{
   if(cli!==eu_mesmo)return;
-  cli.subscribe(topico('#'),{qos:1},erro=>{
+  log('conectado ao servidor');
+  cli.subscribe(topico('#'),{qos:1},(erro,dados)=>{
+   log(erro?'inscrição na sala FALHOU: '+erro.message:'inscrito na sala, qos '+(dados&&dados.map(x=>x.qos).join(',')));
    if(erro){aviso='Não consegui entrar na sala.';return render()}
    ligado=true;aviso='';presentes.add(meuId);
    cli.publish(topico('online/'+meuId),'1',{qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}});
@@ -374,6 +425,7 @@ function conectar(comoAnfitriao,criar){
    /* se a sala não responder, o anfitrião republica a cópia dele */
    espera=setTimeout(()=>{
     if(estado)return;
+    log('nenhum estado de sala recebido em 5 s');
     const c=ler('copia-'+sala);
     if(comoAnfitriao&&c){estado=c;pub('estado',estado);derivar();mudou();agendarBot()}
     else{aviso='Sala não encontrada. Confira o código.';render()}
@@ -381,9 +433,9 @@ function conectar(comoAnfitriao,criar){
    if(G)mudou();else render();
   });
  });
- cli.on('message',(t,carga)=>{if(cli===eu_mesmo)receber(t.slice(topico('').length),carga.toString())});
- cli.on('close',()=>{if(cli!==eu_mesmo)return;ligado=false;aviso='Reconectando...';render()});
- cli.on('error',()=>{});
+ cli.on('message',(t,carga)=>{if(cli!==eu_mesmo)return;const curto=t.slice(topico('').length),texto=carga.toString();log('recebido '+curto.split('/')[0]+', '+texto.length+' caracteres');receber(curto,texto)});
+ cli.on('close',()=>{if(cli!==eu_mesmo)return;log('conexão fechada');ligado=false;aviso='Reconectando...';render()});
+ cli.on('error',e=>log('ERRO de conexão: '+(e.code?e.code+' ':'')+e.message));
 }
 function receber(t,texto){
  const [tipo,id]=t.split('/');
@@ -455,7 +507,9 @@ function listaClasses(){
 const CAPA=`<h1>Sete noites</h1><p>O mundo acabou. Vocês têm uma casa cercada, pouca comida e uma semana até o resgate.</p>`;
 let localLista=Object.keys(CLASSES).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
 
+let avisoLogado='';
 function render(){
+ if(aviso&&aviso!==avisoLogado)log('tela: '+aviso);avisoLogado=aviso;
  let h=aviso?`<p class="rust" role="status">${esc(aviso)}</p>`:'';
  if(modo==='menu'){
   h+=CAPA;
