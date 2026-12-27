@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sete noites</title>
+<meta name="claude:search" content="Jogo de RPG de sobrevivência pós-apocalíptica para até seis pessoas em um único celular. Os jogadores escolhem classes, coletam, constroem e defendem a base contra hordas durante sete noites, com rolagens de D20. Visual escuro, inspirado em histórias de zumbis.">
+<style>
+/* layout: coluna única; status da base no topo, uma decisão por tela */
+:root{color-scheme:dark;--bg:#161915;--card:#222720;--line:#3a4136;--ink:#e6e1d3;--dim:#a2a693;--rust:#d0643a;--ok:#8fb368;--bad:#e0705f;
+--display:'Oswald',Impact,sans-serif;--body:'Source Sans 3',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body)}
+main{max-width:480px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:12px}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:40px;text-transform:uppercase}h2{font-size:25px}h3{font-size:18px}
+p{margin:0}.dim{color:var(--dim);font-size:14px}.ok{color:var(--ok)}.bad{color:var(--bad)}.rust{color:var(--rust)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:46px;width:100%}
+button{cursor:pointer;text-align:left}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--rust)}
+button:disabled{opacity:.4}
+.go{background:var(--rust);border-color:var(--rust);color:#15100d;font-family:var(--display);font-size:19px;text-align:center}
+.sel{border-color:var(--rust);box-shadow:inset 4px 0 0 var(--rust)}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.res div{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;color:var(--dim)}
+.res b{display:block;font:600 22px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bar{height:6px;background:var(--line);border-radius:3px}.bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
+.die{font:600 72px/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.grid button{text-align:center;padding:8px 0}
+details summary{cursor:pointer;color:var(--dim);padding:8px 0}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<main id="app"></main>
+<script id="engine">
+const CLASSES={
+ soldado:{n:'Soldado',hp:10,com:2,bebe:1,pos:['combate','busca'],neg:['coleta','cuidado'],pro:'Causa +1 de dano à horda',con:'Come 2 rações por dia'},
+ medico:{n:'Médico',hp:8,com:1,bebe:1,pos:['cuidado','coleta'],neg:['combate','obra'],pro:'Cura +2 pontos de vida',con:'Frágil: só 8 de vida'},
+ engenheiro:{n:'Engenheiro',hp:10,com:1,bebe:1,pos:['obra','busca'],neg:['coleta','combate'],pro:'Construções custam 1 sucata a menos',con:'Desajeitado: sofre +1 em todo dano'},
+ batedor:{n:'Batedor',hp:10,com:1,bebe:1,pos:['busca','coleta'],neg:['obra','combate'],pro:'Traz +1 de cada item achado',con:'Falhou na busca: dano em dobro'},
+ agricultor:{n:'Agricultor',hp:10,com:1,bebe:2,pos:['coleta','obra'],neg:['busca','combate'],pro:'+1 de comida em cada colheita',con:'Bebe 2 águas por dia'},
+ brutamontes:{n:'Brutamontes',hp:13,com:2,bebe:1,pos:['combate','obra'],neg:['busca','cuidado'],pro:'Aguenta 13 de vida',con:'Come 2 rações e faz barulho: horda +2'}
+};
+const NOITES=[
+ ['Os primeiros','Poucos errantes, lentos, batendo nas grades. É o teste da base.',1.1],
+ ['Apagão','A última lâmpada queima. No escuro, quem luta sofre -2.',1.1],
+ ['Chuva podre','Chove forte. Os barris enchem (+4 água), mas reforçar a barricada sofre -2.',1.4],
+ ['Saqueadores','Não são mortos. São vivos, e querem a despensa. Se passarem, levam comida.',1.5],
+ ['Febre','Alguém acorda ardendo e perde 3 de vida antes do ataque.',1.6],
+ ['Silêncio','Nenhum gemido lá fora. Vocês não sabem quantos são.',1.9],
+ ['A maré','Todos os mortos do vale vêm de uma vez. Sobrevivam até o sol nascer.',2.3]
+];
+const OBRAS={
+ barricada:{n:'Reforçar barricada',c:2,d:'+3, +5 ou +8 de resistência'},
+ torre:{n:'Torre de vigia',c:5,d:'+1 de sorte para quem luta'},
+ horta:{n:'Horta',c:4,d:'+2 comida por manhã. Pode atrair ratos'},
+ coletor:{n:'Coletor de chuva',c:4,d:'+2 água por manhã. Pode contaminar'},
+ enfermaria:{n:'Enfermaria',c:5,d:'Todos recuperam 2 de vida ao amanhecer'}
+};
+const LOCAIS={
+ mercado:['Mercado','comida e água'],farmacia:['Farmácia','remédios'],
+ delegacia:['Delegacia','munição'],ferrovelho:['Ferro-velho','sucata']
+};
+const rnd=n=>Math.floor(Math.random()*n);
+const d=n=>rnd(n)+1;
+const TIERS=['Desastre','Falha','Parcial','Sucesso','Crítico'];
+
+function novoJogo(lista){
+ const n=lista.length;
+ return {dia:1,turno:0,vez:0,fim:null,log:[],ameaca:0,dano:0,
+  r:{comida:n*3,agua:n*3,sucata:6,remedio:2,municao:3},
+  bar:12,obras:[],
+  p:lista.map(([nome,c])=>({nome,c,hp:CLASSES[c].hp,fome:false,sede:false,caido:0,morto:false}))};
+}
+const vivos=S=>S.p.filter(p=>!p.morto);
+const depe=S=>S.p.filter(p=>!p.morto&&p.hp>0);
+
+function sorte(S,p,attr){
+ const c=CLASSES[p.c],m=[];
+ if(c.pos.includes(attr))m.push(['classe',1]);
+ if(c.neg.includes(attr))m.push(['classe',-2]);
+ if(p.hp<=c.hp/3)m.push(['ferido',-2]);
+ if(p.fome)m.push(['fome',-2]);
+ if(p.sede)m.push(['sede',-2]);
+ if(attr==='combate'&&S.obras.includes('torre'))m.push(['torre',1]);
+ if(S.turno===2&&S.dia===2&&attr==='combate')m.push(['apagão',-2]);
+ if(S.turno===2&&S.dia===3&&attr==='obra')m.push(['chuva',-2]);
+ return {v:m.reduce((a,x)=>a+x[1],0),m};
+}
+const nivel=(dado,total)=>dado===1?0:dado===20?4:total<=7?1:total<=13?2:3;
+
+function ferir(p,x){
+ if(x<=0||p.morto)return 0;
+ if(p.c==='engenheiro')x++;
+ x=Math.min(x,p.hp);p.hp-=x;return x;
+}
+function curar(S,p,alvo,t){
+ const tem=S.r.remedio>0;if(tem)S.r.remedio--;
+ let v=[0,1,3,5,8][t];
+ if(!tem)v=Math.floor(v/2);
+ if(v>0&&p.c==='medico')v+=2;
+ v=Math.min(v,CLASSES[alvo.c].hp-alvo.hp);
+ alvo.hp+=v;if(alvo.hp>0)alvo.caido=0;
+ return `${alvo.nome} recupera ${v} de vida${tem?' (1 remédio gasto)':' (sem remédio, efeito pela metade)'}.`;
+}
+const custo=(p,k)=>Math.max(1,OBRAS[k].c-(p.c==='engenheiro'?1:0));
+const attrDe=a=>({comida:'coleta',agua:'coleta',sucata:'coleta',busca:'busca',obra:'obra',curar:'cuidado',lutar:'combate',reforcar:'obra'})[a];
+
+/* a={tipo,alvo,municao} ; dado=1..20 */
+function agir(S,i,a,dado){
+ const p=S.p[i],s=sorte(S,p,attrDe(a.tipo)),total=dado+s.v,t=nivel(dado,total);
+ let txt='';
+ if(['comida','agua','sucata'].includes(a.tipo)){
+  let q=(a.tipo==='sucata'?[0,1,2,3,5]:[0,1,3,4,6])[t];
+  if(q&&a.tipo==='comida'&&p.c==='agricultor')q++;
+  S.r[a.tipo]+=q;
+  txt=`Trouxe ${q} de ${a.tipo==='agua'?'água':a.tipo}.`;
+  if(t===0)txt+=` Um errante no mato: -${ferir(p,2)} de vida.`;
+ }else if(a.tipo==='busca'){
+  const loot={mercado:[['comida',2,3,5],['agua',2,3,5]],farmacia:[['remedio',1,2,4]],delegacia:[['municao',1,3,5]],ferrovelho:[['sucata',2,4,7]]}[a.alvo];
+  if(t>=2){
+   txt='Achou '+loot.map(l=>{const q=l[t-1]+(p.c==='batedor'?1:0);S.r[l[0]]+=q;return `${q} de ${({agua:'água',remedio:'remédio',municao:'munição'})[l[0]]||l[0]}`}).join(' e ')+'.';
+  }else{
+   let x=t===0?4:2;if(p.c==='batedor')x*=2;
+   txt=`Voltou de mãos vazias e machucado: -${ferir(p,x)} de vida.`;
+  }
+ }else if(a.tipo==='obra'){
+  const k=a.alvo,c=custo(p,k);
+  if(t>=2){
+   S.r.sucata-=c;
+   if(k==='barricada'){const v=[0,0,3,5,8][t];S.bar+=v;txt=`Barricada +${v}.`}
+   else if(!S.obras.includes(k)){S.obras.push(k);txt=`${OBRAS[k].n} pronta.`}
+   if(t===4){S.r.sucata+=2;txt+=' Sobrou material: +2 sucata.'}
+  }else{
+   S.r.sucata-=Math.min(S.r.sucata,t===0?c:1);
+   txt='A estrutura cedeu. Material perdido.';
+   if(t===0)txt+=` -${ferir(p,2)} de vida.`;
+  }
+ }else if(a.tipo==='curar'){
+  txt=curar(S,p,S.p[a.alvo],t);
+ }else if(a.tipo==='lutar'){
+  let q=[0,0,2,3,5][t];
+  if(a.municao&&S.r.municao>0){S.r.municao--;if(t>0)q+=2}
+  if(q&&p.c==='soldado')q++;
+  S.dano+=q;
+  txt=`Derrubou o equivalente a ${q} de ameaça.`;
+  if(t<2)txt+=` Foi mordido: -${ferir(p,t===0?3:1)} de vida.`;
+ }else if(a.tipo==='reforcar'){
+  if(S.r.sucata>0){S.r.sucata--;const v=[0,0,3,4,6][t];S.bar+=v;txt=`Barricada +${v}.`}
+  else txt='Sem sucata para reforçar.';
+ }
+ return {dado,s,total,t,txt};
+}
+function descansar(S,i){const p=S.p[i];const v=Math.min(3,CLASSES[p.c].hp-p.hp);p.hp+=v;return `${p.nome} descansou: +${v} de vida.`}
+
+function iniciarNoite(S){
+ S.dano=0;S.log=[];
+ const n=depe(S).length;
+ S.ameaca=Math.round(vivos(S).length*NOITES[S.dia-1][2]*{2:2,3:2.35,4:2.15,5:2.45,6:2.55}[S.p.length]+S.obras.length*Math.ceil(S.p.length/3)+S.p.filter(p=>p.c==='brutamontes'&&!p.morto).length*2+d(6));
+ if(S.dia===3){S.r.agua+=4}
+ if(S.dia===5&&n){const a=depe(S),p=a[rnd(a.length)];S.log.push(`${p.nome} está com febre: -${ferir(p,3)} de vida.`)}
+}
+function fimNoite(S){
+ const L=S.log;
+ let resta=Math.max(0,S.ameaca-S.dano);
+ L.push(`Horda: ${S.ameaca} de ameaça. O grupo derrubou ${Math.min(S.dano,S.ameaca)}.`);
+ const abs=Math.min(S.bar,resta);S.bar-=abs;
+ if(abs)L.push(`A barricada segurou ${abs}.`);
+ let fura=resta-abs;
+ if(S.dia===4&&resta>0){const q=Math.min(S.r.comida,Math.ceil(S.r.comida/3));S.r.comida-=q;L.push(`Os saqueadores levaram ${q} de comida.`)}
+ if(fura>0){
+  const sofre={};
+  while(fura>0&&depe(S).length){const a=depe(S),p=a[rnd(a.length)],x=Math.min(2,fura);sofre[p.nome]=(sofre[p.nome]||0)+ferir(p,x);fura-=x}
+  for(const k in sofre)L.push(`A horda passou: ${k} perdeu ${sofre[k]} de vida.`);
+ }else L.push('Nada passou pela barricada.');
+}
+function amanhecer(S){
+ const L=S.log=[];
+ for(const [res,key,flag,nome] of [['comida','com','fome','comida'],['agua','bebe','sede','água']]){
+  const fila=vivos(S).sort(()=>Math.random()-.5);
+  for(const p of fila){
+   const q=CLASSES[p.c][key];
+   if(S.r[res]>=q){S.r[res]-=q;p[flag]=false}
+   else{S.r[res]=0;p[flag]=true;if(p.hp>0)p.hp=Math.max(0,p.hp-2);L.push(`Faltou ${nome} para ${p.nome}: -2 de vida e -2 de sorte hoje.`)}
+  }
+ }
+ for(const p of vivos(S))if(p.hp<=0){p.caido++;if(p.caido>=2){p.morto=true;L.push(`${p.nome} não resistiu.`)}else L.push(`${p.nome} está caído. Alguém precisa cuidar dele hoje.`)}
+ if(S.obras.includes('enfermaria'))for(const p of depe(S))p.hp=Math.min(CLASSES[p.c].hp,p.hp+2);
+ if(S.obras.includes('horta')){S.r.comida+=2;if(d(20)<=5){const q=Math.min(S.r.comida,3);S.r.comida-=q;L.push(`Ratos na horta: -${q} de comida.`)}}
+ if(S.obras.includes('coletor')){S.r.agua+=2;if(d(20)<=5){const q=Math.min(S.r.agua,3);S.r.agua-=q;L.push(`Coletor contaminado: -${q} de água.`)}}
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const PREF='sete-noites-v1-';
+const sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+const ler=k=>{try{return JSON.parse(localStorage.getItem(PREF+k))}catch(e){return null}};
+const gravar=(k,v)=>{try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch(e){}};
+const novoCodigo=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x%31]).join('');
+
+/* G = estado da partida, igual para todos. UI = escolhas só deste aparelho. */
+let G=null,modo='menu',eu=0,UI={sel:{},fisico:false,confirma:false},aviso='';
+let peer=null,conHost=null,conns=new Map(),online=new Set(),tokens=[],codigo='';
+const eh={nome:'',classe:'soldado'};
+
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TURNOS=['Manhã','Tarde','Noite'];
+const sinal=v=>v>0?'+'+v:''+v;
+const comando=()=>modo==='local'||modo==='host';
+const conectado=i=>i===0||online.has(tokens[i]);
+const vezKey=()=>G.S?`${G.S.dia}-${G.S.turno}-${G.S.vez}`:'';
+const pode=i=>modo==='local'||i===eu||(modo==='host'&&(!conectado(i)||UI.assumiu===vezKey()));
+const limpaNome=(n,i)=>String(n||'').trim().slice(0,16)||'Jogador '+(i+1);
+const novoEstado=()=>({tela:'sala',S:null,jogadores:[],res:null,online:[]});
+
+/* ---------- regras de fluxo (rodam no anfitrião) ---------- */
+function proximoApto(S,from){for(let i=from;i<S.p.length;i++)if(!S.p[i].morto&&S.p[i].hp>0)return i;return -1}
+function checarFim(S){if(!depe(S).length){S.fim='derrota';G.tela='fim';return true}return false}
+function abrirTurno(){
+ const S=G.S;if(checarFim(S))return;
+ if(S.turno===2){iniciarNoite(S);if(checarFim(S))return}
+ S.vez=proximoApto(S,0);G.res=null;G.tela='abertura';
+}
+function avancar(){
+ const S=G.S;G.res=null;
+ if(checarFim(S))return;
+ const i=proximoApto(S,S.vez+1);
+ if(i>=0){S.vez=i;G.tela='acao';return}
+ if(S.turno<2){S.turno++;abrirTurno();return}
+ fimNoite(S);G.tela='noite';
+}
+function opcoes(S){
+ if(S.turno===0)return [['comida','Coletar comida','coleta'],['agua','Coletar água','coleta'],['sucata','Catar sucata','coleta'],['curar','Cuidar de alguém','cuidado']];
+ if(S.turno===1)return [['busca','Vasculhar um local','busca'],['obra','Construir','obra'],['curar','Cuidar de alguém','cuidado'],['descanso','Descansar (+3 de vida)',null]];
+ return [['lutar','Lutar contra a horda','combate'],['reforcar','Reforçar a barricada (1 sucata)','obra'],['curar','Cuidar de alguém','cuidado']];
+}
+function valida(S,p,a){
+ if(!a||!opcoes(S).some(o=>o[0]===a.tipo))return false;
+ if(a.tipo==='busca')return Object.hasOwn(LOCAIS,a.alvo);
+ if(a.tipo==='obra')return Object.hasOwn(OBRAS,a.alvo)&&(a.alvo==='barricada'||!S.obras.includes(a.alvo))&&S.r.sucata>=custo(p,a.alvo);
+ if(a.tipo==='curar')return Number.isInteger(a.alvo)&&!!S.p[a.alvo]&&!S.p[a.alvo].morto;
+ if(a.tipo==='reforcar')return S.r.sucata>0;
+ return true;
+}
+/* de = índice de quem pediu; -1 quando o celular é compartilhado */
+function aplicar(m,de){
+ const S=G.S,chefe=de<=0,daVez=S&&(de<=0||de===S.vez);
+ if(m.a==='comecar'&&chefe&&G.tela==='sala'&&G.jogadores.length>=2){G.S=novoJogo(G.jogadores.map(j=>[j.nome,j.classe]));abrirTurno()}
+ else if(m.a==='iniciar'&&chefe&&G.tela==='abertura')G.tela='acao';
+ else if(m.a==='jogar'&&G.tela==='acao'&&!G.res&&daVez){
+  const x=m.acao,p=S.p[S.vez];
+  if(!valida(S,p,x))return;
+  if(x.tipo==='descanso')G.res={txt:descansar(S,S.vez)};
+  else{const dado=Number.isInteger(m.dado)&&m.dado>=1&&m.dado<=20?m.dado:d(20);G.res=agir(S,S.vez,x,dado)}
+ }
+ else if(m.a==='avancar'&&G.tela==='acao'&&G.res&&daVez)avancar();
+ else if(m.a==='amanhecer'&&chefe&&G.tela==='noite'){
+  if(!checarFim(S)){
+   if(S.dia===7){S.fim='vitoria';G.tela='fim'}
+   else{S.dia++;S.turno=0;amanhecer(S);abrirTurno()}
+  }
+ }
+}
+let chaveTela='';
+function mudou(){
+ const k=G.S?`${G.tela}-${G.S.dia}-${G.S.turno}-${G.S.vez}`:G.tela;
+ if(k!==chaveTela){chaveTela=k;UI.sel={};render();scrollTo(0,0)}else render();
+}
+function enviar(m){
+ if(modo==='guest'){if(conHost&&conHost.open)conHost.send(m);return}
+ aplicar(m,modo==='host'?0:-1);publicar();
+}
+
+/* ---------- rede ---------- */
+function publicar(){
+ if(modo==='local'){gravar('local',G);mudou();return}
+ G.online=tokens.map((t,i)=>conectado(i));
+ gravar('host',{G,tokens,codigo});
+ for(const [t,c] of conns)if(c.open)c.send({t:'estado',G,eu:tokens.indexOf(t)});
+ mudou();
+}
+const semBroker=()=>typeof Peer==='undefined';
+function abrirSala(salvo){
+ if(semBroker()){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
+ modo='host';eu=0;
+ if(salvo){G=salvo.G;tokens=salvo.tokens;codigo=salvo.codigo}
+ else{codigo=novoCodigo(5);tokens=['anfitriao'];G=novoEstado();G.jogadores=[{nome:limpaNome(eh.nome,0),classe:eh.classe}]}
+ online=new Set();conns=new Map();conectarHost();publicar();
+}
+function conectarHost(){
+ if(peer)peer.destroy();
+ peer=new Peer('sete-noites-'+codigo);
+ peer.on('open',()=>{aviso='';render()});
+ peer.on('connection',c=>{
+  c.on('data',m=>receberNoHost(c,m));
+  c.on('close',()=>{if(c.tk&&conns.get(c.tk)===c){conns.delete(c.tk);online.delete(c.tk);publicar()}});
+ });
+ peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'){aviso='Reabrindo a sala, aguarde...';render();setTimeout(conectarHost,4000)}
+  else{aviso='Problema na conexão ('+e.type+').';render()}
+ });
+}
+function receberNoHost(c,m){
+ if(!m||typeof m!=='object')return;
+ if(m.t==='entrar'){
+  const tk=String(m.token||'').slice(0,40);if(!tk||tk==='anfitriao')return;
+  let i=tokens.indexOf(tk);
+  if(i<0){
+   if(G.tela!=='sala'||tokens.length>=6){c.send({t:'recusado',motivo:G.tela!=='sala'?'A partida já começou.':'A sala está cheia.'});return}
+   i=tokens.push(tk)-1;
+   G.jogadores.push({nome:limpaNome(m.nome,i),classe:Object.hasOwn(CLASSES,m.classe)?m.classe:'soldado'});
+  }
+  c.tk=tk;conns.set(tk,c);online.add(tk);publicar();return;
+ }
+ const i=tokens.indexOf(c.tk);
+ if(i>0){aplicar(m,i);publicar()}
+}
+function entrarSala(){
+ if(semBroker()){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
+ let meu=ler('guest-'+sala);
+ if(!meu)meu={token:novoCodigo(24),nome:eh.nome,classe:eh.classe};
+ gravar('guest-'+sala,meu);
+ modo='guest';G=null;aviso='Conectando...';render();
+ if(peer)peer.destroy();
+ peer=new Peer();
+ const caiu=txt=>{aviso=txt;conHost=null;render()};
+ peer.on('open',()=>{
+  const c=peer.connect('sete-noites-'+sala,{reliable:true});conHost=c;
+  c.on('open',()=>c.send({t:'entrar',...meu}));
+  c.on('data',m=>{
+   if(m.t==='recusado')return caiu(m.motivo);
+   if(m.t==='estado'){G=m.G;eu=m.eu;online=new Set();aviso='';mudou()}
+  });
+  c.on('close',()=>caiu('Conexão com o anfitrião caiu.'));
+ });
+ peer.on('error',e=>caiu(e.type==='peer-unavailable'?'Sala não encontrada. O anfitrião precisa estar com o jogo aberto.':'Problema na conexão ('+e.type+').'));
+}
+
+/* ---------- telas ---------- */
+function topo(S){
+ const r=S.r;
+ return `<div class="row"><h2>Dia ${S.dia} de 7</h2><h3 class="rust">${TURNOS[S.turno]}</h3></div>
+ <div class="res"><div>Comida<b>${r.comida}</b></div><div>Água<b>${r.agua}</b></div><div>Sucata<b>${r.sucata}</b></div><div>Remédio<b>${r.remedio}</b></div><div>Munição<b>${r.municao}</b></div><div>Barricada<b>${S.bar}</b></div><div style="grid-column:span 2">Obras<b style="font-size:13px;line-height:26px">${S.obras.map(k=>OBRAS[k].n.split(' ')[0]).join(', ')||'nenhuma'}</b></div></div>`;
+}
+function grupo(S){
+ return `<div class="card">${S.p.map((p,i)=>{const c=CLASSES[p.c];return `<div><div class="row"><span><b>${esc(p.nome)}</b> <span class="dim">${c.n}${p.fome?', com fome':''}${p.sede?', com sede':''}${modo!=='local'&&G.online[i]===false?', desconectado':''}</span></span><span class="${p.hp<=c.hp/3?'bad':''}">${p.morto?'morto':p.hp<=0?'caído':p.hp+'/'+c.hp}</span></div><div class="bar"><i style="width:${p.hp/c.hp*100}%"></i></div></div>`}).join('')}</div>`;
+}
+function telaAcao(){
+ const S=G.S,p=S.p[S.vez],c=CLASSES[p.c],a=UI.sel,meu=pode(S.vez);
+ const rotulo=modo==='local'?'Passe o celular para':S.vez===eu?'Sua vez':meu?'Você está jogando por':'Aguardando';
+ let h=topo(S)+`<div class="card"><p class="dim">${rotulo}</p><h2>${esc(p.nome)}</h2><p class="dim">${c.n}, ${p.hp}/${c.hp} de vida. ${c.pro}. ${c.con}.</p></div>`;
+ if(G.res){
+  const r=G.res;
+  if(r.dado){h+=`<div class="card"><div class="die ${r.t<2?'bad':r.t>2?'ok':''}">${r.total}</div><p style="text-align:center">Dado ${r.dado}${r.s.m.map(m=>`, ${esc(m[0])} ${sinal(m[1])}`).join('')}</p><h3 style="text-align:center">${TIERS[r.t]}</h3><p>${esc(r.txt)}</p></div>`}
+  else h+=`<div class="card"><p>${esc(r.txt)}</p></div>`;
+  return h+(meu?`<button class="go" data-a="avancar">Continuar</button>`:'')+`<details><summary>Ver o grupo</summary>${grupo(S)}</details>`;
+ }
+ if(!meu)return h+grupo(S)+(modo==='host'?`<button data-a="assumir">Jogar por ${esc(p.nome)} (se travou ou saiu)</button>`:'');
+ h+=opcoes(S).map(([k,n,at])=>`<button class="${a.tipo===k?'sel':''}" data-a="tipo" data-v="${k}"><div class="row"><span>${n}</span>${at?`<span class="${sorte(S,p,at).v<0?'bad':'ok'}">sorte ${sinal(sorte(S,p,at).v)}</span>`:''}</div></button>`).join('');
+ if(a.tipo==='busca')h+=`<h3>Onde?</h3>`+Object.entries(LOCAIS).map(([k,v])=>`<button class="${a.alvo===k?'sel':''}" data-a="alvo" data-v="${k}">${v[0]} <span class="dim">${v[1]}</span></button>`).join('');
+ if(a.tipo==='obra')h+=`<h3>O quê?</h3>`+Object.entries(OBRAS).map(([k,o])=>{const feito=k!=='barricada'&&S.obras.includes(k);return `<button class="${a.alvo===k?'sel':''}" data-a="alvo" data-v="${k}" ${feito||S.r.sucata<custo(p,k)?'disabled':''}>${o.n}, ${feito?'pronta':custo(p,k)+' sucata'}<br><span class="dim">${o.d}</span></button>`}).join('');
+ if(a.tipo==='curar')h+=`<h3>Quem?</h3>`+S.p.map((q,i)=>q.morto?'':`<button class="${a.alvo===i?'sel':''}" data-a="alvo" data-v="${i}">${esc(q.nome)} <span class="dim">${q.hp}/${CLASSES[q.c].hp}</span></button>`).join('');
+ if(a.tipo==='lutar'&&S.r.municao>0)h+=`<button class="${a.municao?'sel':''}" data-a="municao">${a.municao?'Usando 1 munição (+2 de dano)':'Gastar 1 munição para +2 de dano'}</button>`;
+ const pronto=valida(S,p,a);
+ if(a.tipo==='descanso')h+=`<button class="go" data-a="rolar">Descansar</button>`;
+ else{
+  if(UI.fisico&&pronto)h+=`<p>Toque no número que saiu no dado:</p><div class="grid">${Array.from({length:20},(_,i)=>`<button data-a="dado" data-v="${i+1}">${i+1}</button>`).join('')}</div>`;
+  else h+=`<button class="go" data-a="rolar" ${pronto?'':'disabled'}>Rolar o D20</button>`;
+  h+=`<button data-a="fisico">${UI.fisico?'Rolar o dado no app':'Usar um dado de verdade'}</button>`;
+ }
+ return h+`<details><summary>Ver o grupo</summary>${grupo(S)}</details>`;
+}
+const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Cada sobrevivente faz uma ação por turno.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite.</p></div></details>`;
+const fichaClasse=c=>`<p class="dim"><span class="ok">+1 ${CLASSES[c].pos.join(' e ')}</span>. <span class="bad">-2 ${CLASSES[c].neg.join(' e ')}</span>.<br>${CLASSES[c].pro}. ${CLASSES[c].con}.</p>`;
+const escolha=()=>`<div class="card"><input id="nome" value="${esc(eh.nome)}" maxlength="16" placeholder="Seu nome" aria-label="Seu nome"><select id="classe" aria-label="Sua classe">${Object.entries(CLASSES).map(([k,v])=>`<option value="${k}" ${k===eh.classe?'selected':''}>${v.n}</option>`).join('')}</select>${fichaClasse(eh.classe)}</div>`;
+const CAPA=`<h1>Sete noites</h1><p>O mundo acabou. Vocês têm uma casa cercada, pouca comida e uma semana até o resgate.</p>`;
+let localLista=Object.keys(CLASSES).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
+
+function render(){
+ let h=aviso?`<p class="rust" role="status">${esc(aviso)}</p>`:'';
+ if(modo==='menu'){
+  h+=CAPA;
+  if(sala)h+=`<p class="dim">Sala ${sala}</p>`+escolha()+`<button class="go" data-a="entrar">Entrar na sala</button>`;
+  else{
+   const hs=ler('host'),lc=ler('local');
+   h+=escolha()+`<button class="go" data-a="criar">Criar sala</button><button data-a="local">Jogar em um celular só</button>`;
+   if(hs)h+=`<button data-a="retomar">Retomar a sala ${esc(hs.codigo)}</button>`;
+   if(lc&&lc.S)h+=`<button data-a="retomarLocal">Retomar a partida neste celular</button>`;
+  }
+  h+=REGRAS;
+ }else if(!G){
+  h+=CAPA+`<button data-a="entrar">Tentar de novo</button>`;
+ }else{
+  const S=G.S;
+  if(G.tela==='sala'){
+   if(modo==='local'){
+    h+=CAPA+localLista.map((j,i)=>`<div class="card"><input id="n${i}" data-i="${i}" value="${esc(j.nome)}" maxlength="16" aria-label="Nome do jogador ${i+1}"><select id="c${i}" data-i="${i}" aria-label="Classe do jogador ${i+1}">${Object.entries(CLASSES).map(([k,v])=>`<option value="${k}" ${k===j.classe?'selected':''}>${v.n}</option>`).join('')}</select>${fichaClasse(j.classe)}${localLista.length>2?`<button data-a="tirar" data-v="${i}">Remover jogador</button>`:''}</div>`).join('');
+    if(localLista.length<6)h+=`<button data-a="add">Adicionar jogador</button>`;
+    h+=`<button class="go" data-a="comecar">Começar o dia 1</button>`;
+   }else{
+    h+=`<h2>Sala ${esc(modo==='host'?codigo:sala)}</h2><div class="card">${G.jogadores.map((j,i)=>`<div class="row"><b>${esc(j.nome)}</b><span class="dim">${CLASSES[j.classe].n}${G.online[i]===false?', desconectado':''}</span></div>`).join('')}</div>`;
+    if(modo==='host')h+=`<button data-a="copiar">Copiar o link para os amigos</button><p class="dim" style="overflow-wrap:anywhere">${esc(link())}</p><button class="go" data-a="comecar" ${G.jogadores.length<2?'disabled':''}>Começar com ${G.jogadores.length} jogadores</button><p class="dim">Deixe esta aba aberta e a tela ligada: seu celular é o servidor.</p>`;
+    else h+=`<p>Aguardando o anfitrião começar.</p>`;
+   }
+  }else if(G.tela==='abertura'){
+   h+=topo(S);
+   if(S.turno===2){const n=NOITES[S.dia-1];h+=`<div class="card"><h2>${n[0]}</h2><p>${n[1]}</p><p class="bad">Ameaça: ${S.dia===6?'desconhecida':S.ameaca}. Barricada: ${S.bar}.</p>${S.log.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`}
+   else h+=`<div class="card"><h2>${S.turno?'O sol está alto':'Amanheceu'}</h2><p>${S.turno?'Hora de sair para vasculhar ou de fortalecer a base.':'Busquem comida e água antes que o calor aperte.'}</p>${S.turno===0?S.log.map(l=>`<p>${esc(l)}</p>`).join(''):''}</div>`;
+   h+=grupo(S)+(comando()?`<button class="go" data-a="iniciar">Começar ${TURNOS[S.turno].toLowerCase()}</button>`:'<p>Aguardando o anfitrião.</p>')+REGRAS;
+  }else if(G.tela==='acao')h+=telaAcao();
+  else if(G.tela==='noite'){
+   h+=topo(S)+`<div class="card"><h2>O que sobrou da noite</h2>${S.log.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`+grupo(S)+(comando()?`<button class="go" data-a="amanhecer">${S.dia===7?'Ver o nascer do sol':'Amanhecer'}</button>`:'<p>Aguardando o anfitrião.</p>');
+  }else{
+   const v=S.fim==='vitoria';
+   h+=`<h1 class="${v?'ok':'bad'}">${v?'Sobreviveram':'A base caiu'}</h1><p>${v?'O helicóptero pousa no telhado. Sete noites ficaram para trás.':'Os mortos tomaram a casa no dia '+S.dia+'.'}</p>`+grupo(S);
+  }
+ }
+ if(modo!=='menu')h+=`<button data-a="sair">${UI.confirma?'Toque de novo para sair':'Sair para o início'}</button>`;
+ app.innerHTML=h;
+}
+const link=()=>location.origin+location.pathname+'?sala='+codigo;
+
+app.addEventListener('input',e=>{
+ const t=e.target,i=t.dataset.i;
+ if(t.id==='nome')eh.nome=t.value;
+ else if(t.id==='classe'){eh.classe=t.value;render()}
+ else if(i!==undefined){localLista[i][t.tagName==='SELECT'?'classe':'nome']=t.value;if(t.tagName==='SELECT')render()}
+});
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-a]');if(!b)return;
+ const a=b.dataset.a,v=b.dataset.v;
+ if(a!=='sair')UI.confirma=false;
+ if(a==='criar')return abrirSala();
+ if(a==='retomar')return abrirSala(ler('host'));
+ if(a==='entrar')return entrarSala();
+ if(a==='local'){modo='local';G=novoEstado();return mudou()}
+ if(a==='retomarLocal'){modo='local';G=ler('local');return mudou()}
+ if(a==='copiar'){const falhou=()=>{aviso='Não deu para copiar. Segure o link abaixo.';render()};return navigator.clipboard?navigator.clipboard.writeText(link()).then(()=>{aviso='Link copiado.';render()},falhou):falhou()}
+ if(a==='sair'){
+  if(!UI.confirma){UI.confirma=true;return render()}
+  if(peer)peer.destroy();peer=null;conHost=null;modo='menu';G=null;aviso='';UI={sel:{},fisico:false,confirma:false};chaveTela='';return render();
+ }
+ if(a==='add'){localLista.push({nome:'Jogador '+(localLista.length+1),classe:'soldado'});return render()}
+ if(a==='tirar'){localLista.splice(+v,1);return render()}
+ if(a==='assumir'){UI.assumiu=vezKey();return render()}
+ if(a==='tipo'){UI.sel={tipo:v};return render()}
+ if(a==='alvo'){UI.sel.alvo=UI.sel.tipo==='curar'?+v:v;return render()}
+ if(a==='municao'){UI.sel.municao=!UI.sel.municao;return render()}
+ if(a==='fisico'){UI.fisico=!UI.fisico;return render()}
+ if(a==='comecar'){if(modo==='local')G.jogadores=localLista.map((j,i)=>({nome:limpaNome(j.nome,i),classe:j.classe}));return enviar({a})}
+ if(a==='rolar')return enviar({a:'jogar',acao:UI.sel});
+ if(a==='dado')return enviar({a:'jogar',acao:UI.sel,dado:+v});
+ enviar({a});
+});
+/* ao voltar para a aba, o anfitrião religa no serviço de pareamento e o convidado reconecta */
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return;
+ if(modo==='host'&&peer&&peer.disconnected&&!peer.destroyed)peer.reconnect();
+ if(modo==='guest'&&(!conHost||!conHost.open))entrarSala();
+});
+if(sala){const meu=ler('guest-'+sala);if(meu){Object.assign(eh,{nome:meu.nome,classe:meu.classe});entrarSala()}else render()}else render();
+</script>
+</body>
+</html>
