@@ -27,6 +27,7 @@ button:disabled{opacity:.4}
 #diag textarea{font:12px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
 #diag .card,#diag-abrir{max-width:448px;margin:0 auto}
 #diag-abrir{display:block;width:calc(100% - 32px);margin-bottom:24px;text-align:center;color:var(--dim)}
+#versao{max-width:480px;margin:0 auto;padding:8px 16px 0;text-align:right;color:var(--dim);font-size:13px}
 .sel{border-color:var(--rust);box-shadow:inset 4px 0 0 var(--rust)}
 .res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
 .res div{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;color:var(--dim)}
@@ -40,22 +41,25 @@ details summary{cursor:pointer;color:var(--dim);padding:8px 0}
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
+<p id="versao" role="status">Versão <span data-versao></span></p>
 <main id="app"></main>
 <div id="diag" hidden role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="card">
-<div class="row"><h3>Diagnóstico</h3><span class="dim">versão 4</span></div>
+<div class="row"><h3>Diagnóstico</h3><span class="dim" data-versao></span></div>
 <p class="dim">Copie e mande para quem hospeda. O texto inclui o código da sala.</p>
 <textarea id="diag-texto" readonly rows="16" aria-label="Registro de eventos"></textarea>
 <button id="diag-testar">Testar conexão com o servidor</button>
 <button id="diag-copiar" class="go">Copiar diagnóstico</button>
 <button id="diag-fechar">Fechar</button></div></div>
-<button id="diag-abrir">Diagnóstico de conexão (versão 4)</button>
+<button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
+const VERSAO='5';
+document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
  LOG.push(new Date().toLocaleTimeString('pt-BR')+'  '+m);if(LOG.length>150)LOG.shift();
  const t=document.getElementById('diag-texto');if(t&&!document.getElementById('diag').hidden)t.value=relatorio();
 }
-const relatorio=()=>['Sete noites, versão 4','Endereço: '+location.href,'Navegador: '+navigator.userAgent,'Internet: '+(navigator.onLine?'sim':'não'),'Biblioteca MQTT: '+(typeof mqtt==='undefined'?'NÃO carregou':'carregada'),'',...LOG].join('\n');
+const relatorio=()=>['Sete noites, versão '+VERSAO,'Endereço: '+location.href,'Navegador: '+navigator.userAgent,'Internet: '+(navigator.onLine?'sim':'não'),'Biblioteca MQTT: '+(typeof mqtt==='undefined'?'NÃO carregou':'carregada'),'',...LOG].join('\n');
 addEventListener('error',e=>log('ERRO: '+(e.message||'falha ao carregar '+(e.target&&e.target.src||'recurso'))),true);
 addEventListener('unhandledrejection',e=>log('ERRO: '+(e.reason&&e.reason.message||e.reason)));
 addEventListener('online',()=>log('internet voltou'));addEventListener('offline',()=>log('internet caiu'));
@@ -80,6 +84,23 @@ document.addEventListener('visibilitychange',()=>log(document.hidden?'saiu da ab
   }catch(e){log('teste: '+e.message)}
  };
 }
+/* se o site publicado tiver versão mais nova que esta página, recarrega sozinho */
+async function conferirVersao(){
+ try{
+  const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+  const nova=Number((await r.json()).versao);
+  if(!(nova>Number(VERSAO)))return;
+  log('versão '+nova+' disponível');
+  const marca='sete-noites-atualizou-'+nova;
+  if(!sessionStorage.getItem(marca)){
+   sessionStorage.setItem(marca,'1');
+   await fetch(location.href,{cache:'reload'});
+   location.reload();
+  }else document.getElementById('versao').textContent='Versão '+VERSAO+' desatualizada. Feche a aba e abra o link de novo.';
+ }catch(e){log('não deu para conferir a versão: '+e.message)}
+}
+conferirVersao();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferirVersao()});
 </script>
 <script id="engine">
 const CLASSES={
