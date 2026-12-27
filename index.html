@@ -60,22 +60,33 @@ button:active:not(:disabled){transform:scale(.98)}
 #falar .go{width:auto}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .sel{border-color:var(--rust);box-shadow:inset 4px 0 0 var(--rust)}
-.res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
-.res div{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:12px;color:var(--dim)}
-.res b{display:block;font:600 22px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.res{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center}
+.res div{border-radius:10px;padding:4px 0;font-size:10px;color:var(--dim)}
+.res b{display:block;font:600 19px/1.2 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.fases{display:flex;gap:4px;font-size:12px}.fases span{padding:3px 9px;border-radius:999px;color:var(--dim)}.fases .on{background:var(--rust);color:#15100d;font-weight:700}
+.time,.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.membro{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px;min-width:0;font-size:14px}
+.membro.vez{border-color:var(--rust)}.membro.morto{opacity:.4}
+.cab{display:flex;gap:8px;align-items:center;min-width:0}.cab>div{min-width:0}
+.cab b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cab small{display:block;color:var(--dim);font-size:11px}
+.membro .anel{width:38px;height:38px;flex:none}.membro .anel i{width:30px;height:30px;font-size:14px}
+.acoes button{display:flex;flex-direction:column;gap:2px;justify-content:flex-start;padding:10px;line-height:1.25}
+.acoes .dim{font-size:12px}.pe{display:flex;justify-content:space-between;gap:4px;margin-top:auto;font-size:12px}
+.rodape{position:sticky;bottom:66px;z-index:2}.rodape .go{box-shadow:0 6px 18px rgba(0,0,0,.6)}.rodape .go:disabled{opacity:1;background:var(--card);color:var(--dim);border-color:var(--line)}
+.lance{flex-direction:row;gap:12px;align-items:center}.lance .die{font-size:40px;min-width:48px}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .bar{height:6px;background:var(--line);border-radius:3px}.bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
 .die{font:600 72px/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.grid button{text-align:center;padding:8px 0}
 details summary{cursor:pointer;color:var(--dim);padding:8px 0}
-.plano{border-top:1px solid var(--line);padding:8px 0}.plano p{margin:2px 0}button.mini{font-size:13px;padding:6px 10px;margin:4px 0 0}
+.plano{border-top:1px solid var(--line);padding:8px 0}.plano p{margin:2px 0}button.mini{font-size:13px;padding:4px 8px;min-height:36px;margin:auto 0 0;text-align:center}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
 <p id="versao" role="status">Versão <span data-versao></span></p>
 <main id="app"></main>
-<nav id="dock" hidden><button id="b-classe">Classes</button><button id="b-hist">Histórico</button><button id="b-chat">Conversa</button></nav>
+<nav id="dock" hidden><button id="b-classe">Classes</button><button id="b-hist">Histórico</button><button id="b-obj">Objetivo</button><button id="b-chat">Conversa</button></nav>
 <section id="painel" hidden aria-labelledby="painel-titulo"><div class="row"><h2 id="painel-titulo"></h2><button id="painel-fechar">Fechar</button></div><div id="painel-corpo"></div>
 <form id="falar" hidden><div id="frases"></div><div class="row"><input id="msg" maxlength="100" placeholder="Escreva para o grupo" aria-label="Mensagem" autocomplete="off"><button class="go">Enviar</button></div></form></section>
 <div id="diag" hidden role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="card">
@@ -87,7 +98,7 @@ details summary{cursor:pointer;color:var(--dim);padding:8px 0}
 <button id="diag-fechar">Fechar</button></div></div>
 <button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
-const VERSAO='6';
+const VERSAO='7';
 document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
@@ -144,7 +155,13 @@ const CLASSES={
  engenheiro:{n:'Engenheiro',hp:10,com:1,bebe:1,pos:['obra','busca'],neg:['coleta','combate'],pro:'Construções custam 1 sucata a menos',con:'Desajeitado: sofre +1 em todo dano'},
  batedor:{n:'Batedor',hp:10,com:1,bebe:1,pos:['busca','coleta'],neg:['obra','combate'],pro:'Traz +1 de cada item achado',con:'Falhou na busca: dano em dobro'},
  agricultor:{n:'Agricultor',hp:10,com:1,bebe:2,pos:['coleta','obra'],neg:['busca','combate'],pro:'+1 de comida em cada colheita',con:'Bebe 2 águas por dia'},
- brutamontes:{n:'Brutamontes',hp:13,com:2,bebe:1,pos:['combate','obra'],neg:['busca','cuidado'],pro:'Aguenta 13 de vida',con:'Come 2 rações e faz barulho: horda +2'}
+ brutamontes:{n:'Brutamontes',hp:13,com:2,bebe:1,pos:['combate','obra'],neg:['busca','cuidado'],pro:'Aguenta 13 de vida',con:'Come 2 rações e faz barulho: horda +2'},
+ cozinheiro:{n:'Cozinheiro',hp:9,com:1,bebe:1,pos:['coleta','cuidado'],neg:['combate','obra'],pro:'+2 de comida a cada amanhecer',con:'Só 9 de vida'},
+ cacador:{n:'Caçador',hp:10,com:1,bebe:1,pos:['combate','coleta'],neg:['cuidado','obra'],pro:'Atirando, causa +2 de dano',con:'No corpo a corpo, causa -1 de dano'},
+ lider:{n:'Líder',hp:10,com:2,bebe:1,pos:['cuidado','busca'],neg:['coleta','obra'],pro:'Quem ele ajuda ganha +7 em vez de +5',con:'Come 2 rações por dia'},
+ mecanico:{n:'Mecânico',hp:10,com:1,bebe:2,pos:['obra','busca'],neg:['cuidado','combate'],pro:'Reforço dá +2 de barricada',con:'Bebe 2 águas por dia'},
+ ladrao:{n:'Ladrão',hp:9,com:1,bebe:1,pos:['busca','combate'],neg:['cuidado','coleta'],pro:'+2 de cada item achado',con:'De manhã, pode sumir comida da despensa'},
+ veterana:{n:'Veterana',hp:8,com:1,bebe:1,pos:['obra','cuidado'],neg:['busca','coleta'],pro:'Fome e sede não reduzem a sorte dela',con:'Só 8 de vida'}
 };
 const NOITES=[
  ['Os primeiros','Poucos errantes, lentos, batendo nas grades. É o teste da base.',1.1],
@@ -172,25 +189,28 @@ const TIERS=['Desastre','Falha','Parcial','Sucesso','Crítico'];
 
 function novoJogo(lista){
  const cfg=configurar(lista.length),{bar,...r}=cfg.ini;
- return {dia:1,turno:0,vez:0,fim:null,log:[],ameaca:0,dano:0,extra:0,cfg,hist:[],usados:[],dil:null,
+ return {dia:1,turno:0,vez:0,beneficios:[],fim:null,log:[],ameaca:0,dano:0,extra:0,cfg,hist:[],usados:[],dil:null,
   r:{...r},
   bar,obras:[],
-  p:lista.map(([nome,c])=>({nome,c,hp:CLASSES[c].hp,fome:false,sede:false,caido:0,morto:false}))};
+  p:lista.map(([nome,c])=>({nome,c,hp:CLASSES[c].hp,fome:false,sede:false,caido:0,morto:false,st:zerado(),obj:rnd(3),feito:false,ativou:false}))};
 }
 const vivos=S=>S.p.filter(p=>!p.morto);
 const depe=S=>S.p.filter(p=>!p.morto&&p.hp>0);
 
-function sorte(S,p,attr){
+function sorte(S,p,attr,A=S.aj){
  const c=CLASSES[p.c],m=[];
  if(c.pos.includes(attr))m.push(['classe',1]);
  if(c.neg.includes(attr))m.push(['classe',-2]);
+ if(tem(S,'lider'))m.push(['moral',1]);
+ if(tem(S,'mecanico')&&(attr==='obra'||attr==='combate'))m.push(['gerador',1]);
+ if(tem(S,'veterana')&&(attr==='coleta'||attr==='cuidado'))m.push(['ensinamentos',1]);
  if(p.hp<=c.hp/3)m.push(['ferido',-2]);
- if(p.fome)m.push(['fome',-2]);
- if(p.sede)m.push(['sede',-2]);
+ if(p.fome&&p.c!=='veterana')m.push(['fome',-2]);
+ if(p.sede&&p.c!=='veterana')m.push(['sede',-2]);
  if(attr==='combate'&&S.obras.includes('torre'))m.push(['torre',1]);
  if(S.turno===2&&evento(S)===1&&attr==='combate')m.push(['apagão',-2]);
  if(S.turno===2&&evento(S)===2&&attr==='obra')m.push(['chuva',-2]);
- if(S.ajuda===p)m.push(['ajuda',2]);
+ if(A){const i=S.p.indexOf(p);if(A.bonus[i])m.push(['ajuda',A.bonus[i]]);if(A.ajudando[i])m.push(['ajudando',-5])}
  return {v:m.reduce((a,x)=>a+x[1],0),m};
 }
 const nivel=(dado,total)=>dado===1?0:dado===20?4:total<=7?1:total<=13?2:3;
@@ -226,7 +246,7 @@ function agir(S,i,a,dado){
  }else if(a.tipo==='busca'){
   const loot={mercado:[['comida',2,3,5],['agua',2,3,5]],farmacia:[['remedio',1,2,4]],delegacia:[['municao',1,3,5]],ferrovelho:[['sucata',2,4,7]]}[a.alvo];
   if(t>=2){
-   txt='Achou '+loot.map(l=>{const q=l[t-1]+(p.c==='batedor'?1:0);S.r[l[0]]+=q;return `${q} de ${({agua:'água',remedio:'remédio',municao:'munição'})[l[0]]||l[0]}`}).join(' e ')+'.';
+   txt='Achou '+loot.map(l=>{const q=l[t-1]+(p.c==='batedor'?1:p.c==='ladrao'?2:0);S.r[l[0]]+=q;return `${q} de ${({agua:'água',remedio:'remédio',municao:'munição'})[l[0]]||l[0]}`}).join(' e ')+'.';
    if(t===2)txt+=` Saiu arranhado: -${ferir(p,1)} de vida.`;
   }else{
    let x=t===0?4:2;if(p.c==='batedor')x*=2;
@@ -249,17 +269,18 @@ function agir(S,i,a,dado){
  }else if(a.tipo==='lutar'){
   let q=[0,0,2,3,5][t];
   if(q&&p.c==='soldado')q++;
+  if(q&&p.c==='cacador')q--;
   S.dano+=q;
   txt=`Derrubou o equivalente a ${q} de ameaça.`;
   if(t<2)txt+=` Foi mordido: -${ferir(p,t===0?3:1)} de vida.`;
  }else if(a.tipo==='atirar'){
   S.r.municao=Math.max(0,S.r.municao-1);
-  let q=[0,0,4,5,7][t];if(q&&p.c==='soldado')q++;
+  let q=[0,0,4,5,7][t];if(q&&p.c==='soldado')q++;if(q&&p.c==='cacador')q+=2;
   S.dano+=q;
   txt=`Gastou 1 munição e derrubou o equivalente a ${q} de ameaça.`;
   if(t===0)txt+=` A arma estourou: -${ferir(p,2)} de vida.`;
  }else if(a.tipo==='reforcar'){
-  if(S.r.sucata>0){S.r.sucata--;const v=[0,0,3,4,6][t];S.bar+=v;txt=`Barricada +${v}.`}
+  if(S.r.sucata>0){S.r.sucata--;let v=[0,0,3,4,6][t];if(v&&p.c==='mecanico')v+=2;S.bar+=v;txt=`Barricada +${v}.`}
   else txt='Sem sucata para reforçar.';
  }
  return {dado,s,total,t,txt};
@@ -274,13 +295,15 @@ function iniciarNoite(S){
  S.dano=0;S.log=[];
  const n=depe(S).length;
  S.ameaca=Math.round(vivos(S).length*NOITES[S.dia-1][2]*{2:2,3:2.35,4:2.15,5:2.45,6:2.55}[S.p.length]+S.obras.length*Math.ceil(S.p.length/3)+S.p.filter(p=>p.c==='brutamontes'&&!p.morto).length*2+d(6));
- S.ameaca=Math.round(S.ameaca*S.cfg.forca*{2:.8,3:.83,4:.88,5:.83,6:.76}[S.p.length])+S.extra;S.extra=0;
+ S.ameaca=Math.round(S.ameaca*S.cfg.forca*{2:.69,3:.77,4:.89,5:.84,6:.80}[S.p.length])+S.extra;S.extra=0;
  if(evento(S)===2){S.r.agua+=4}
  if(evento(S)===4&&n){const a=depe(S),p=a[rnd(a.length)];S.log.push(`${p.nome} está com febre: -${ferir(p,3)} de vida.`)}
 }
 function fimNoite(S){
  const L=S.log;
- let resta=Math.max(0,S.ameaca-S.dano);
+ const extra=(tem(S,'soldado')?3:0)+(tem(S,'brutamontes')?4:0)+(tem(S,'cacador')?2:0);
+ if(extra)L.push(`Os benefícios ativos tiraram ${extra} da horda.`);
+ let resta=Math.max(0,S.ameaca-S.dano-extra);
  L.push(`Horda: ${S.ameaca} de ameaça. O grupo derrubou ${Math.min(S.dano,S.ameaca)}.`);
  const abs=Math.min(S.bar,resta);S.bar-=abs;
  if(abs)L.push(`A barricada segurou ${abs}.`);
@@ -294,6 +317,7 @@ function fimNoite(S){
 }
 function amanhecer(S){
  const L=S.log=[];
+ if(tem(S,'cozinheiro'))S.r.comida+=Math.ceil(vivos(S).length/2);
  for(const [res,key,flag,nome] of [['comida','com','fome','comida'],['agua','bebe','sede','água']]){
   const fila=vivos(S).sort(()=>Math.random()-.5);
   for(const p of fila){
@@ -302,10 +326,81 @@ function amanhecer(S){
    else{S.r[res]=0;p[flag]=true;if(p.hp>0)p.hp=Math.max(0,p.hp-2);L.push(`Faltou ${nome} para ${p.nome}: -2 de vida e -2 de sorte hoje.`)}
   }
  }
- for(const p of vivos(S))if(p.hp<=0){p.caido++;if(p.caido>=2){p.morto=true;L.push(`${p.nome} não resistiu.`)}else L.push(`${p.nome} está caído. Alguém precisa cuidar dele hoje.`)}
+ for(const p of vivos(S))if(p.hp<=0){p.caido++;p.st.quedas++;if(p.caido>=2){p.morto=true;L.push(`${p.nome} não resistiu.`)}else L.push(`${p.nome} está caído. Alguém precisa cuidar dele hoje.`)}
+ const ganha=(c,r,q)=>{if(tem(S,c))S.r[r]+=q};
+ ganha('batedor','comida',2);ganha('batedor','agua',2);ganha('agricultor','comida',3);ganha('cacador','comida',2);ganha('ladrao','municao',2);ganha('ladrao','remedio',1);
+ if(tem(S,'engenheiro'))S.bar++;
+ if(tem(S,'medico'))depe(S).forEach(p=>cura(p,1));
+ for(const p of depe(S)){
+  if(p.c==='cozinheiro')S.r.comida+=2;
+  if(p.c==='ladrao'&&S.r.comida>0&&d(20)<=7){const q=Math.min(S.r.comida,2);S.r.comida-=q;L.push(`Sumiu comida da despensa: -${q}.`)}
+ }
  if(S.obras.includes('enfermaria'))for(const p of depe(S))p.hp=Math.min(CLASSES[p.c].hp,p.hp+2);
  if(S.obras.includes('horta')){S.r.comida+=2;if(d(20)<=5){const q=Math.min(S.r.comida,3);S.r.comida-=q;L.push(`Ratos na horta: -${q} de comida.`)}}
  if(S.obras.includes('coletor')){S.r.agua+=2;if(d(20)<=5){const q=Math.min(S.r.agua,3);S.r.agua-=q;L.push(`Coletor contaminado: -${q} de água.`)}}
+}
+
+/* ---------- objetivo secreto: sorteado; cumprido, libera um benefício que custa caro ---------- */
+/* [texto, medida(S,p), meta] */
+const zerado=()=>({a:{},dano:0,curou:0,obras:0,itens:0,comida:0,sucata:0,defesa:0,ajudou:0,recebeu:0,alvo:0,quedas:0});
+const porCabeca=(S,r)=>Math.floor(S.r[r]/Math.max(1,vivos(S).length));
+const apartir=(S,d,v)=>S.dia>=d?v:0;
+const semQueda=['Chegue ao dia 4 sem nunca ficar caído',(S,p)=>p.st.quedas?0:S.dia,4];
+const semMorte=['Chegue ao dia 4 sem ninguém morrer',S=>S.p.some(p=>p.morto)?0:S.dia,4];
+const semAlvo=['Chegue ao dia 4 sem ser alvo de uma decisão',(S,p)=>p.st.alvo?0:S.dia,4];
+const OBJETIVOS={
+ soldado:[['Derrube 12 de ameaça',(S,p)=>p.st.dano,12],['Chegue ao dia 4 sem receber ajuda',(S,p)=>p.st.recebeu?0:S.dia,4],['A partir do dia 3, tenha 6 de munição na base',S=>apartir(S,3,S.r.municao),6]],
+ medico:[['Cure 8 de vida nos colegas',(S,p)=>p.st.curou,8],semMorte,['A partir do dia 3, tenha 4 remédios guardados',S=>apartir(S,3,S.r.remedio),4]],
+ engenheiro:[['Construa 2 vezes',(S,p)=>p.st.obras,2],['A partir do dia 3, tenha 15 de defesa',S=>apartir(S,3,S.bar),15],['A partir do dia 2, tenha 10 de sucata',S=>apartir(S,2,S.r.sucata),10]],
+ batedor:[['Traga 12 itens das buscas',(S,p)=>p.st.itens,12],['Vasculhe 4 vezes',(S,p)=>p.st.a.busca||0,4],semQueda],
+ agricultor:[['Colha 10 de comida',(S,p)=>p.st.comida,10],['A partir do dia 3, tenha 3 de comida por sobrevivente',S=>apartir(S,3,porCabeca(S,'comida')),3],['Tenha uma horta na base',S=>S.obras.includes('horta')?1:0,1]],
+ brutamontes:[['Derrube 10 de ameaça',(S,p)=>p.st.dano,10],['Ajude colegas 2 vezes',(S,p)=>p.st.ajudou,2],['A partir do dia 4, tenha 8 de vida ou mais',(S,p)=>apartir(S,4,p.hp),8]],
+ cozinheiro:[['A partir do dia 3, tenha 3 de comida por sobrevivente',S=>apartir(S,3,porCabeca(S,'comida')),3],['A partir do dia 3, tenha 3 de água por sobrevivente',S=>apartir(S,3,porCabeca(S,'agua')),3],semAlvo],
+ cacador:[['Atire do telhado 3 vezes',(S,p)=>p.st.a.atirar||0,3],['Derrube 10 de ameaça',(S,p)=>p.st.dano,10],['Colete 6 de comida',(S,p)=>p.st.comida,6]],
+ lider:[['Ajude colegas 2 vezes',(S,p)=>p.st.ajudou,2],semMorte,['Seja o alvo de 2 decisões',(S,p)=>p.st.alvo,2]],
+ mecanico:[['Levante 12 de defesa com as próprias mãos',(S,p)=>p.st.defesa,12],['Reforce a barricada 3 vezes',(S,p)=>p.st.a.reforcar||0,3],['Cate 6 de sucata',(S,p)=>p.st.sucata,6]],
+ ladrao:[['No dia 5 ou depois, despensa com no máximo 1 de comida por sobrevivente',S=>S.dia>=5&&porCabeca(S,'comida')<=1?1:0,1],semAlvo,['A partir do dia 3, ninguém com mais vida que você',(S,p)=>apartir(S,3,S.p.some(q=>q.hp>p.hp)?0:1),1]],
+ veterana:[semQueda,['Cure 6 de vida nos colegas',(S,p)=>p.st.curou,6],['Receba ajuda 2 vezes',(S,p)=>p.st.recebeu,2]]
+};
+/* custo: vida (de quem ativa), recursos da base, ou outros (vida de cada colega) */
+const BENEFICIOS={
+ soldado:{n:'Linha de frente',d:'A horda perde 3 toda noite',vida:3},
+ medico:{n:'Triagem',d:'Todos recuperam 1 de vida a cada amanhecer',r:{remedio:2}},
+ engenheiro:{n:'Fortificação',d:'+8 de defesa agora e +1 a cada amanhecer',r:{sucata:4}},
+ batedor:{n:'Rotas seguras',d:'+2 de comida e +2 de água a cada amanhecer',vida:3},
+ agricultor:{n:'Canteiros',d:'+3 de comida a cada amanhecer',r:{agua:4}},
+ brutamontes:{n:'Muralha viva',d:'A horda perde 4 toda noite',r:{comida:4}},
+ cozinheiro:{n:'Panela comum',d:'O grupo economiza metade da comida',r:{sucata:4}},
+ cacador:{n:'Armadilhas',d:'A horda perde 2 toda noite e +2 de comida por dia',r:{municao:2}},
+ lider:{n:'Moral',d:'+1 de sorte para todos',r:{comida:3,agua:3}},
+ mecanico:{n:'Gerador',d:'+1 de sorte em obra e combate para todos',r:{sucata:5}},
+ ladrao:{n:'Contrabando',d:'+2 de munição e +1 remédio a cada amanhecer',outros:2},
+ veterana:{n:'Ensinamentos',d:'+1 de sorte em coleta e cuidado para todos',vida:3}
+};
+const tem=(S,c)=>!!S.beneficios?.includes(c);
+const textoCusto=b=>[b.vida?`${b.vida} de vida sua`:'',b.outros?`${b.outros} de vida de cada colega`:'',...Object.entries(b.r||{}).map(([k,q])=>`${q} de ${({agua:'água',remedio:'remédio',municao:'munição'})[k]||k}`)].filter(Boolean).join(' e ');
+function conferirObjetivos(S){
+ for(const p of S.p){
+  if(p.bot||p.feito||p.morto)continue;
+  const [,medida,meta]=OBJETIVOS[p.c][p.obj];
+  if(medida(S,p)>=meta)p.feito=true;
+ }
+}
+function podeAtivar(S,i){
+ const p=S.p[i];if(!p||p.bot||!p.feito||p.ativou||p.morto||p.hp<=0)return false;
+ const b=BENEFICIOS[p.c];
+ return !(b.vida&&p.hp<=b.vida)&&Object.entries(b.r||{}).every(([k,q])=>S.r[k]>=q);
+}
+function ativar(S,i){
+ if(!podeAtivar(S,i))return false;
+ const p=S.p[i],b=BENEFICIOS[p.c];
+ if(b.vida)p.hp-=b.vida;
+ if(b.outros)depe(S).forEach(q=>q!==p&&machuca(q,b.outros));
+ for(const [k,q] of Object.entries(b.r||{}))S.r[k]-=q;
+ p.ativou=true;S.beneficios.push(p.c);
+ if(p.c==='engenheiro')S.bar+=8;
+ historia(S,`${p.nome} revelou o objetivo "${OBJETIVOS[p.c][p.obj][0]}" e ativou ${b.n}, pagando ${textoCusto(b)}.`);
+ return true;
 }
 
 /* ---------- plano do período: todos escolhem, depois resolve junto ---------- */
@@ -370,20 +465,42 @@ function montarPlano(S,regs){
  return {acoes,r,faltam};
 }
 const rotuloAcao=(S,a)=>opcoes(S).find(o=>o[0]===a.tipo)[1].split(' (')[0]+(a.tipo==='busca'?': '+LOCAIS[a.alvo][0]:a.tipo==='obra'?': '+OBRAS[a.alvo].n:a.tipo==='curar'?': '+S.p[a.alvo].nome:'');
+const comRolagem=a=>!!(a&&attrDe(a.tipo));
+/* quem ajuda precisa ter uma ação com dado, que sai com -5. Uma ajuda por colega */
+function ajudasValidas(S,acoes,ajudas){
+ const A={bonus:{},ajudando:{},de:{}};
+ ajudas.forEach((alvo,j)=>{
+  if(alvo===null||alvo===undefined||alvo===j||A.de[alvo]!==undefined)return;
+  const q=S.p[j];
+  if(q.morto||q.hp<=2||!comRolagem(acoes[j])||!comRolagem(acoes[alvo]))return;
+  A.de[alvo]=j;A.ajudando[j]=true;A.bonus[alvo]=q.c==='lider'?7:5;
+ });
+ return A;
+}
 /* ajudas[i]=índice de quem o jogador i quer ajudar. Curas primeiro, depois o resto */
 function resolver(S,acoes,ajudas){
  const res=[],ordem=S.p.map((p,i)=>i).filter(i=>acoes[i]).sort((a,b)=>(acoes[b].tipo==='curar')-(acoes[a].tipo==='curar')||a-b);
+ const A=ajudasValidas(S,acoes,ajudas);
+ for(const j in A.ajudando){S.p[j].hp-=2;S.p[j].st.ajudou++}
+ for(const i in A.de)S.p[i].st.recebeu++;
  for(const i of ordem){
   const p=S.p[i],a=acoes[i],rot=rotuloAcao(S,a);
   let x;
+  const antes={...S.r},dano=S.dano,bar=S.bar,obras=S.obras.length,vida=a.tipo==='curar'?S.p[a.alvo].hp:0;
+  p.st.a[a.tipo]=(p.st.a[a.tipo]||0)+1;
   if(a.tipo==='descanso')x={txt:descansar(S,i)};
   else if(a.tipo==='segurar'){S.dano+=2;x={txt:`Segurou o portão: -2 de ameaça, -${ferir(p,1)} de vida.`}}
   else{
-   const j=ajudas.findIndex((alvo,j)=>alvo===i&&j!==i&&!S.p[j].morto&&S.p[j].hp>2),aj=S.p[j];
-   if(aj)aj.hp-=2;
-   S.ajuda=aj?p:null;x=agir(S,i,a,d(20));S.ajuda=null;
-   if(aj)x.txt+=` ${aj.nome} ajudou e perdeu 2 de vida.`;
+   S.aj=A;x=agir(S,i,a,d(20));delete S.aj;
+   const j=A.de[i];
+   if(j!==undefined)x.txt+=` ${S.p[j].nome} ajudou: perdeu 2 de vida e rolou com -5.`;
   }
+  const mais=k=>Math.max(0,S.r[k]-antes[k]);
+  p.st.dano+=S.dano-dano;p.st.defesa+=Math.max(0,S.bar-bar);
+  if(S.obras.length>obras||a.tipo==='obra'&&S.bar>bar)p.st.obras++;
+  if(a.tipo==='busca')p.st.itens+=Object.keys(S.r).reduce((t,k)=>t+mais(k),0);
+  if(a.tipo==='comida'||a.tipo==='sucata')p.st[a.tipo]+=mais(a.tipo);
+  if(a.tipo==='curar'&&a.alvo!==i)p.st.curou+=Math.max(0,S.p[a.alvo].hp-vida);
   res.push({i,rot,...x});
   historia(S,`${p.nome}, ${rot.toLowerCase()}${x.dado?` (${x.total}, ${TIERS[x.t].toLowerCase()})`:''}: ${x.txt}`);
  }
@@ -414,13 +531,13 @@ const DILEMAS=[
  {pessoa:1,t:'A última dose',x:'Há remédio para uma pessoa só. Quem não receber vai saber que foi preterido.',
   dica:'Quem for escolhido se cura. Todos os outros perdem 1 de vida.',
   f:(S,p)=>{const tem=mexe(S,'remedio',-1);const v=cura(p,tem?entre(5,7):2);todosPerdem(S,1,p);return `${p.nome} recuperou ${v} de vida${tem?' (1 remédio)':' (não havia remédio, só curativos)'}. Os outros perderam até 1.`}},
- {pessoa:1,t:'Ronda no escuro',x:'Algo está mexendo na cerca. Alguém precisa sair para ver. Quem vai?',
+ {pessoa:1,t:'Barulho na cerca',x:'Algo está mexendo na cerca. Alguém precisa sair para ver. Quem vai?',
   dica:'Quem for se machuca. Talvez traga algo.',
   f:(S,p)=>{const v=machuca(p,entre(2,5));return moeda()?`${p.nome} voltou com +${mexe(S,'comida',entre(3,6))} de comida e -${v} de vida.`:`${p.nome} voltou só com os arranhões: -${v} de vida.`}},
- {pessoa:1,t:'O ladrão da despensa',x:'Sumiu comida durante a madrugada. Quem vocês acusam?',
+ {pessoa:1,t:'O ladrão da despensa',x:'Sumiu comida da despensa. Quem vocês acusam?',
   dica:'O acusado fica sem comer hoje. Se for o errado, o roubo continua.',
   f:(S,p)=>{p.fome=true;return Math.random()<.4?`As latas estavam com ${p.nome}: +${mexe(S,'comida',3)} de comida. Fica sem comer hoje.`:`Não acharam nada com ${p.nome}, que mesmo assim ficou sem comer. Sumiram mais ${-mexe(S,'comida',-4)} de comida.`}},
- {pessoa:1,t:'A marca no braço',x:'Alguém pode ter sido mordido. Quem vocês amarram até o sol se pôr?',
+ {pessoa:1,t:'A marca no braço',x:'Alguém pode ter sido mordido. Quem vocês amarram por algumas horas?',
   dica:'O amarrado sofre. Se amarrarem a pessoa errada, outro paga.',
   f:(S,p)=>{p.sede=true;const v=machuca(p,2);if(Math.random()<.35)return `Era mordida mesmo, e ${p.nome} foi contido a tempo. Custou ${v} de vida e um dia de sede.`;const o=depe(S).filter(q=>q!==p);if(!o.length)return `Era só um arranhão. ${p.nome} perdeu ${v} de vida.`;const q=sortear(o);return `${p.nome} estava limpo e perdeu ${v} de vida amarrado. O mordido atacou ${q.nome}: -${machuca(q,4)} de vida.`}},
  {pessoa:1,t:'Um gole a menos',x:'Um barril rachou. Alguém vai ter que ficar sem água.',
@@ -428,7 +545,7 @@ const DILEMAS=[
   f:(S,p)=>{p.sede=true;const v=machuca(p,2);return `${p.nome} ficou sem água: -${v} de vida e sorte -2 hoje. O grupo juntou +${mexe(S,'agua',vivos(S).length)} de água.`}},
  {t:'A família no portão',x:'Um pai e duas crianças pedem para entrar. A despensa mal dá para vocês.',ops:[
   ['Abrir o portão','Custa comida. O pai ajuda na barricada.',S=>{const c=-mexe(S,'comida',-(vivos(S).length+2)),v=entre(3,5);S.bar+=v;return `Eles comeram ${c}. Barricada +${v}.`}],
-  ['Deixar do lado de fora','Economiza. O choro vai atrair coisas.',S=>`As crianças choraram até escurecer. ${horda(S,entre(4,7))}`]]},
+  ['Deixar do lado de fora','Economiza. O choro vai atrair coisas.',S=>`As crianças choraram por horas. ${horda(S,entre(4,7))}`]]},
  {t:'O ferido da estrada',x:'Um desconhecido sangrando jura que sabe onde há um arsenal.',ops:[
   ['Tratar dele','Gasta remédio ou água. Ele pode estar mentindo.',S=>{const g=S.r.remedio?`${-mexe(S,'remedio',-1)} remédio`:`${-mexe(S,'agua',-4)} de água`;return moeda()?`Gastaram ${g}. Ele cumpriu: +${mexe(S,'municao',entre(3,5))} de munição.`:`Gastaram ${g}. Ele fugiu levando mais ${-mexe(S,'comida',-4)} de comida.`}],
   ['Expulsar','O rastro de sangue fica na porta.',S=>`Ele se arrastou até a cerca e não saiu de lá. ${horda(S,entre(3,6))}`]]},
@@ -438,9 +555,9 @@ const DILEMAS=[
  {t:'O cachorro',x:'Ele confia em vocês. Também é carne.',ops:[
   ['Adotar','Uma boca a mais, um vigia a mais.',S=>{const c=-mexe(S,'comida',-4),v=entre(3,5);S.bar+=v;return `Ele comeu ${c} de comida e deu o alarme cedo: barricada +${v}.`}],
   ['Sacrificar','Comida agora. Nem todos vão dormir bem.',S=>{const q=mexe(S,'comida',entre(5,7)),p=alguem(S);return `+${q} de comida. ${p.nome} não engoliu a decisão: -${machuca(p,2)} de vida.`}]]},
- {t:'Mutirão ou sono',x:'A grade está cedendo e todos estão exaustos.',ops:[
+ {t:'Mutirão ou descanso',x:'A grade está cedendo e todos estão exaustos.',ops:[
   ['Virar o dia trabalhando','Defesa melhor, corpos piores.',S=>{const v=entre(5,7);S.bar+=v;todosPerdem(S,2);return `Barricada +${v}. Cada um perdeu até 2 de vida.`}],
-  ['Dormir','Corpos melhores, defesa pior.',S=>{const v=Math.min(S.bar,entre(3,5));S.bar-=v;depe(S).forEach(p=>cura(p,2));return `Cada um recuperou até 2 de vida. A grade cedeu: barricada -${v}.`}]]},
+  ['Descansar','Corpos melhores, defesa pior.',S=>{const v=Math.min(S.bar,entre(3,5));S.bar-=v;depe(S).forEach(p=>cura(p,2));return `Cada um recuperou até 2 de vida. A grade cedeu: barricada -${v}.`}]]},
  {t:'O poço',x:'Os barris estão baixos. A água do poço está turva.',ops:[
   ['Beber direto','Muita água, estômago em risco.',S=>{const q=mexe(S,'agua',entre(5,8));if(Math.random()<.3)return `+${q} de água, e por sorte estava boa. Mas puxar os baldes chamou atenção. ${horda(S,2)}`;todosPerdem(S,2);return `+${q} de água, e todos passaram mal: até -2 de vida.`}],
   ['Ferver antes','Gasta lenha feita de sucata.',S=>S.r.sucata<2?`Não havia lenha. A fumaça de móveis úmidos entregou vocês. ${horda(S,3)}`:`-${-mexe(S,'sucata',-2)} de sucata, +${mexe(S,'agua',entre(3,5))} de água.`]]},
@@ -450,12 +567,48 @@ const DILEMAS=[
   ['Mandar ela seguir','Sem troca. Ela lembra do endereço.',S=>{const v=Math.min(S.bar,3);S.bar-=v;return `Na saída, ela cortou os arames: barricada -${v}.`}]]},
  {t:'A voz no rádio',x:'Alguém implora por socorro e promete remédios.',ops:[
   ['Ir buscar','Remédios, e um barulho que atrai.',S=>`+${mexe(S,'remedio',2)} remédio. O motor acordou o vale. ${horda(S,entre(4,6))}`],
-  ['Desligar o rádio','Ninguém esquece o que ouviu.',S=>{todosPerdem(S,1);return 'A voz calou. Ninguém descansou: até -1 de vida para cada um.'}]]}
+  ['Desligar o rádio','Ninguém esquece o que ouviu.',S=>{todosPerdem(S,1);return 'A voz calou. Ninguém descansou: até -1 de vida para cada um.'}]]},
+ {pessoa:1,t:'O bode expiatório',x:'A briga vai virar faca. Alguém precisa levar a culpa.',
+  dica:'O culpado apanha. O resto do grupo se acalma.',
+  f:(S,p)=>{const v=machuca(p,3);depe(S).forEach(q=>q!==p&&cura(q,1));return `${p.nome} levou a culpa e a surra: -${v} de vida. Os outros recuperaram até 1.`}},
+ {pessoa:1,t:'A isca',x:'Dá para afastar parte da horda se alguém correr para o outro lado.',
+  dica:'Quem correr se arrebenta. A horda de hoje diminui.',
+  f:(S,p)=>{const v=machuca(p,entre(3,5)),q=entre(4,7);S.extra-=q;return `${p.nome} puxou os mortos para longe: -${v} de vida, horda com -${q} de ameaça.`}},
+ {pessoa:1,t:'Prato cheio',x:'Sobrou uma refeição de verdade. Só dá para um.',
+  dica:'Um se recupera. Os outros assistem.',
+  f:(S,p)=>{const c=-mexe(S,'comida',-4),v=cura(p,4);todosPerdem(S,1,p);return `${p.nome} comeu (${c} de comida): +${v} de vida. O clima azedou: até -1 para os outros.`}},
+ {pessoa:1,t:'A cama que falta',x:'Um colchão apodreceu. Alguém dorme no chão gelado.',
+  dica:'Um passa mal a noite. Os outros descansam melhor.',
+  f:(S,p)=>{const v=machuca(p,3);depe(S).forEach(q=>q!==p&&cura(q,1));return `${p.nome} dormiu no chão: -${v} de vida. Os outros recuperaram até 1.`}},
+ {t:'A caixa trancada',x:'Uma caixa militar no porão. Abrir vai fazer barulho.',ops:[
+  ['Arrombar','Pode ter munição. Com certeza tem barulho.',S=>{const h=horda(S,entre(3,6));return moeda()?`Dentro havia +${mexe(S,'municao',entre(3,5))} de munição. ${h}`:`Estava vazia. ${h}`}],
+  ['Usar como reforço','Vira parede. O conteúdo se perde e alguém se machuca carregando.',S=>{const p=alguem(S);S.bar+=3;return `Barricada +3. ${p.nome} travou as costas: -${machuca(p,2)} de vida.`}]]},
+ {t:'O desertor',x:'Um homem armado pede abrigo. Ninguém sabe de onde ele fugiu.',ops:[
+  ['Deixar ficar','Mais um na parede, mais uma boca.',S=>{const c=-mexe(S,'comida',-5),v=entre(4,6);S.bar+=v;return `Ele comeu ${c} de comida. Barricada +${v}.`}],
+  ['Desarmar e expulsar','Fica a arma. Ele pode voltar com gente.',S=>`+${mexe(S,'municao',3)} de munição. Ele jurou voltar. ${horda(S,entre(4,7))}`]]},
+ {t:'O último galão',x:'Há um galão de gasolina. Fogo agora ou troca depois?',ops:[
+  ['Incendiar a cerca','Afasta a horda. Queima parte da base.',S=>{const v=Math.min(S.bar,3),q=entre(5,8);S.bar-=v;S.extra-=q;return `O fogo levou ${v} de barricada e tirou ${q} de ameaça da horda.`}],
+  ['Trocar com nômades','Água e comida. Eles observam o que vocês têm.',S=>`+${mexe(S,'agua',4)} de água, +${mexe(S,'comida',4)} de comida. ${horda(S,entre(3,5))}`]]},
+ {t:'A criança febril',x:'A criança de um vizinho está com febre e um corte no braço.',ops:[
+  ['Acolher','Gasta remédio. Se for mordida, alguém paga.',S=>{const g=-mexe(S,'remedio',-1);if(Math.random()<.35){const p=alguem(S);return `Gastaram ${g} remédio. Era mordida: ${p.nome} perdeu ${machuca(p,5)} de vida.`}return `Gastaram ${g} remédio. Os pais pagaram com +${mexe(S,'comida',6)} de comida.`}],
+  ['Recusar','Os vizinhos não esquecem.',S=>`De madrugada, abriram um buraco na cerca: barricada -${(()=>{const v=Math.min(S.bar,entre(3,5));S.bar-=v;return v})()}.`]]},
+ {t:'O pedágio',x:'Saqueadores mandaram um recado: paguem ou eles trazem os mortos.',ops:[
+  ['Pagar','A despensa sente.',S=>`Entregaram ${-mexe(S,'comida',-5)} de comida e ${-mexe(S,'agua',-3)} de água.`],
+  ['Recusar','Orgulho custa sangue.',S=>`${horda(S,entre(6,9))} Um deles largou +${mexe(S,'sucata',3)} de sucata na fuga.`]]},
+ {t:'Remédio vencido',x:'Uma caixa de comprimidos vencidos há anos.',ops:[
+  ['Distribuir','Pode curar. Pode derrubar.',S=>{if(Math.random()<.6){depe(S).forEach(p=>cura(p,3));return `Funcionou: até +3 de vida para cada um. O vômito de um deles fez barulho. ${horda(S,2)}`}todosPerdem(S,3);return 'Estragado. Até -3 de vida para cada um.'}],
+  ['Queimar','Seguro, mas a fumaça aparece de longe.',S=>horda(S,entre(2,4))]]}
 ];
 /* opções do dilema atual: [rótulo, dica] */
 function opcoesDil(S){
  const D=DILEMAS[S.dil.i];
  return D.pessoa?S.dil.alvos.map(i=>[S.p[i].nome,'']):D.ops.map(o=>[o[0],o[1]]);
+}
+/* cada dia sorteia em que período a decisão aparece; às vezes vêm duas */
+function sortearMomentos(dia){
+ const a=dia===1?0:rnd(3),l=[a];
+ if(Math.random()<.3)l.push((a+1+rnd(2))%3);
+ return l;
 }
 function novoDilema(S){
  const emPe=S.p.map((p,i)=>i).filter(i=>!S.p[i].morto&&S.p[i].hp>0);
@@ -470,15 +623,18 @@ function apurar(S,votos){
  S.p.forEach(p=>{if(p.bot&&!p.morto)todos.push(rnd(ops.length))});
  const conta=ops.map((o,i)=>todos.filter(v=>v===i).length),max=Math.max(...conta);
  const empatados=conta.map((c,i)=>i).filter(i=>conta[i]===max),op=sortear(empatados);
+ if(D.pessoa)S.p[S.dil.alvos[op]].st.alvo++;
  const res=D.pessoa?D.f(S,S.p[S.dil.alvos[op]]):D.ops[op][2](S);
+  /* decisão à noite mexe na horda que já está lá fora */
+ if(S.turno===2){S.ameaca=Math.max(0,S.ameaca+S.extra);S.extra=0}
  Object.assign(S.dil,{op,res,conta,empate:empatados.length>1});
  historia(S,`${D.t}: venceu ${ops[op][0]} (${conta.map((c,i)=>`${ops[i][0]} ${c}`).join(', ')}). ${res}`);
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
-const PREF='sete-noites-v4-';
-const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v3/',VALIDADE=172800; /* sala expira em 48h */
+const PREF='sete-noites-v5-';
+const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v4/',VALIDADE=172800; /* sala expira em 48h */
 const limpaCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 let sala=limpaCodigo(new URLSearchParams(location.search).get('sala'));
 let menu=sala?'entrar':'inicio';
@@ -511,7 +667,8 @@ function abrirTurno(){
  if(S.turno===2){iniciarNoite(S);if(checarFim(S))return}
  S.vez=0;G.res=null;G.planos={};
  S.log.forEach(x=>S.turno!==1&&historia(S,x));
- if(S.turno===0){novoDilema(S);G.tela='dilema'}else G.tela='abertura';
+ if(S.turno===0)S.momentos=sortearMomentos(S.dia);
+ if(S.momentos.includes(S.turno)){novoDilema(S);G.tela='dilema'}else G.tela='abertura';
 }
 function avancar(){
  const S=G.S;G.res=null;G.planos={};
@@ -543,6 +700,7 @@ function aplicar(m,chefe){
   G.res=resolver(S,P.acoes,ajudasAtuais());G.tela='resultado';
  }
  else if(m.a==='avancar'&&chefe&&G.tela==='resultado')avancar();
+ else if(m.a==='ativar'&&G.tela==='acao'&&ativar(S,m.i)){}
  else if(m.a==='amanhecer'&&chefe&&G.tela==='noite'){
   if(!checarFim(S)){
    if(S.dia===7){S.fim='vitoria';G.tela='fim'}
@@ -550,6 +708,7 @@ function aplicar(m,chefe){
   }
  }
  else return false;
+ if(G.S)conferirObjetivos(G.S);
  return true;
 }
 let chaveTela='';
@@ -596,7 +755,7 @@ function registrar(extra){
  const r={...(meuRegistro()||{nome:limpaNome(eh.nome,registros.size),classe:null,ts:Date.now()}),...extra};
  registros.set(meuId,r);pub('jogador/'+meuId,r);derivar();mudou();
 }
-function desligar(){clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();chats=new Map();lidas=0;painel=null;eu=-1}
+function desligar(){clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();chats=new Map();ativacoes=new Map();lidas=0;painel=null;eu=-1}
 function conectar(comoAnfitriao,criar){
  log((criar?'criando':'entrando na')+' sala '+sala+' como '+(comoAnfitriao?'anfitrião':'convidado'));
  if(typeof mqtt==='undefined'){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
@@ -640,8 +799,8 @@ function conectar(comoAnfitriao,criar){
 function receber(t,texto){
  const [tipo,id]=t.split('/');
  try{
-  const mapa={voto:votos,plano:planos,ajuda:ajudas,chat:chats}[tipo];
-  if(mapa){const v=texto&&ler_msg(texto);if(v)mapa.set(id,v);else mapa.delete(id);if(estado){mudou();if(tipo==='voto')conferirVotacao()}return}
+  const mapa={voto:votos,plano:planos,ajuda:ajudas,chat:chats,ativar:ativacoes}[tipo];
+  if(mapa){const v=texto&&ler_msg(texto);if(v)mapa.set(id,v);else mapa.delete(id);if(estado){mudou();if(tipo==='voto')conferirVotacao();if(tipo==='ativar')conferirAtivacoes()}return}
   if(tipo==='online'){if(texto==='1'||id===meuId)presentes.add(id);else presentes.delete(id)}
   else if(tipo==='jogador'){
    if(!texto){const era=registros.delete(id);if(id===meuId&&era&&estado&&estado.tela==='sala'){desligar();modo='menu';menu='inicio';marcarSala('');aviso='O anfitrião removeu você da sala.';return render()}}
@@ -659,14 +818,14 @@ function receber(t,texto){
   if(!estado)return;
   derivar();
   if(estado.tela!=='sala'&&eu<0){aviso='A partida já começou.';G=null;return render()}
-  mudou();;
+  mudou();conferirAtivacoes();
  }catch(e){aviso='Recebi dados inválidos nesta sala.';render()}
 }
 
 
 /* ---------- v6: interação entre jogadores (um canal retido por jogador, sem disputa de escrita) ---------- */
-let votos=new Map(),planos=new Map(),ajudas=new Map(),chats=new Map(),painel=null,lidas=0,ultimoDado='';
-const chaveDil=()=>`${G.S.cfg.pid}-${G.S.dia}`;
+let votos=new Map(),planos=new Map(),ajudas=new Map(),chats=new Map(),ativacoes=new Map(),painel=null,lidas=0,ultimoDado='';
+const chaveDil=()=>faseKey();
 const votoDe=id=>{const v=votos.get(id);return v&&v.k===chaveDil()?v.op:null};
 const humanosQueVotam=()=>G.S.p.filter((p,i)=>!p.bot&&conectado(i));
 function conferirVotacao(){
@@ -696,11 +855,15 @@ function desenharPainel(){
  const novas=ms.filter(m=>m.t>lidas&&m.id!==meuId).length;
  document.getElementById('b-chat').hidden=modo==='local';
  document.getElementById('b-chat').textContent='Conversa'+(novas?` (${novas})`:'');
+ document.getElementById('b-obj').hidden=!G?.S;
  cx.hidden=!painel;document.getElementById('falar').hidden=painel!=='chat';
  if(!painel)return;
  const corpo=document.getElementById('painel-corpo');
- document.getElementById('painel-titulo').textContent={classe:'Classes',hist:'Histórico',chat:'Conversa'}[painel];
- if(painel==='classe'){
+ document.getElementById('painel-titulo').textContent={classe:'Classes',hist:'Histórico',obj:'Objetivo secreto',chat:'Conversa'}[painel];
+ if(painel==='obj'){
+  if(modo!=='local')corpo.innerHTML=G.S&&eu>=0?fichaObj(eu):'';
+  else{const a=UI.verObj;corpo.innerHTML=a!==undefined?fichaObj(a):'<p class="dim">Quem vai olhar?</p>'+G.S.p.map((p,i)=>p.bot?'':`<button data-a="ver-obj" data-v="${i}">${esc(p.nome)}</button>`).join('')}
+ }else if(painel==='classe'){
   const minha=G.S?G.S.p[modo==='local'?(UI.ator??-1):eu]?.c:G.jogadores[eu]?.classe;
   corpo.innerHTML=(minha?ficha(minha,true):'')+Object.keys(CLASSES).filter(k=>k!==minha).map(k=>ficha(k)).join('');
  }else if(painel==='hist'){
@@ -712,8 +875,16 @@ function desenharPainel(){
 }
 function ligarPainel(){
  const $=i=>document.getElementById(i);
- for(const [b,p] of [['b-classe','classe'],['b-hist','hist'],['b-chat','chat']])$(b).onclick=()=>{painel=painel===p?null:p;desenharPainel()};
+ for(const [b,p] of [['b-classe','classe'],['b-hist','hist'],['b-obj','obj'],['b-chat','chat']])$(b).onclick=()=>{UI.verObj=undefined;painel=painel===p?null:p;desenharPainel()};
  $('painel-fechar').onclick=()=>{painel=null;desenharPainel()};
+ $('painel-corpo').onclick=e=>{
+  const b=e.target.closest('button[data-a]');if(!b||!G?.S)return;
+  const v=+b.dataset.v;
+  if(b.dataset.a==='ver-obj'){UI.verObj=v;return desenharPainel()}
+  if(b.dataset.a!=='ativar')return;
+  if(modo==='local')enviar({a:'ativar',i:v});
+  else if(v===eu&&ligado){const r={k:G.S.cfg.pid};ativacoes.set(meuId,r);pub('ativar/'+meuId,r);conferirAtivacoes();desenharPainel()}
+ };
  $('frases').innerHTML=FRASES.map(f=>`<button type="button">${f}</button>`).join('');
  $('frases').onclick=e=>{const b=e.target.closest('button');if(b)falar(b.textContent)};
  $('falar').onsubmit=e=>{e.preventDefault();falar($('msg').value);$('msg').value=''};
@@ -727,14 +898,15 @@ function retratos(S){
 function telaIntro(){
  const S=G.S,i=S.cfg.ini;
  return CAPA+`<div class="card"><h3>Seu objetivo</h3><p>Sobreviver a sete noites juntos. Basta um de pé no fim.</p></div>
- <div class="card"><h3>Cada dia</h3><p><b>Dilema:</b> o grupo discute e cada um vota em segredo. Toda escolha cobra um preço.</p><p><b>Manhã:</b> coletar. <b>Tarde:</b> vasculhar e construir. <b>Noite:</b> defender.</p><p>Em cada período todos escolhem à vista do grupo, no máximo 2 na mesma ação, e tudo se resolve junto.</p></div>
- <div class="card"><h3>Dependam uns dos outros</h3><p>Antes de resolver, você pode ajudar um colega: +2 no dado dele, custa 2 de vida sua.</p><p>Os botões de baixo abrem as classes, o histórico e a conversa.</p></div>
+ <div class="card"><h3>Cada dia</h3><p><b>Objetivo secreto:</b> sorteado para cada um. Cumprido, libera um benefício para o grupo, que você paga para ativar.</p><p><b>Decisões:</b> podem surgir em qualquer período. O grupo discute e cada um vota em segredo. Toda escolha cobra um preço.</p><p><b>Manhã:</b> coletar. <b>Tarde:</b> vasculhar e construir. <b>Noite:</b> defender.</p><p>Em cada período todos escolhem à vista do grupo, no máximo 2 na mesma ação, e tudo se resolve junto.</p></div>
+ <div class="card"><h3>Dependam uns dos outros</h3><p>Antes de resolver, você pode ajudar um colega: +5 no dado dele, mas você perde 2 de vida e rola a sua ação com -5.</p><p>Os botões de baixo abrem as classes, o histórico e a conversa.</p></div>
  <div class="card"><h3>Nesta partida</h3><p>Comida ${i.comida}, água ${i.agua}, sucata ${i.sucata}, remédio ${i.remedio}, munição ${i.municao}, barricada ${i.bar}.</p><p class="dim">Esses números, os custos das obras, a força das hordas e a ordem das noites mudam a cada jogo.</p></div>`
+ +escolhasIntro()
  +(comando()?`<button class="go" data-a="abrir">Começar o dia 1</button>`:'<p>Aguardando o anfitrião começar.</p>');
 }
 function telaDilema(){
  const S=G.S,D=S.dil,X=DILEMAS[D.i],ops=opcoesDil(S);
- let h=topo(S)+retratos(S)+`<div class="card dilema"><p class="dim">Dilema do dia</p><h2>${X.t}</h2><p>${X.x}</p>${X.pessoa?`<p class="rust">${X.dica}</p>`:''}</div>`;
+ let h=topo(S)+retratos(S)+`<div class="card dilema"><p class="dim">Decisão do grupo</p><h2>${X.t}</h2><p>${X.x}</p>${X.pessoa?`<p class="rust">${X.dica}</p>`:''}</div>`;
  if(D.res){
   h+=`<div class="card"><h3>Venceu: ${esc(ops[D.op][0])}${D.empate?' (empate, decidido na sorte)':''}</h3><p>${esc(D.res)}</p>${ops.map((o,i)=>`<div class="row"><span>${esc(o[0])}</span><b>${+D.conta[i]} voto${D.conta[i]===1?'':'s'}</b></div>`).join('')}<p class="dim">O voto de cada um fica em segredo.</p></div>`;
   return h+(comando()?`<button class="go" data-a="seguir">Seguir o dia</button>`:'<p>Aguardando o anfitrião.</p>');
@@ -756,11 +928,41 @@ function urna(){
  if(!UI.urna||UI.urna.k!==k)UI.urna={k,votos:[],aberta:false};
  return UI.urna;
 }
+/* ---------- objetivo secreto na tela ---------- */
+const pediu=i=>ativacoes.get(G.S.p[i].id)?.k===G.S.cfg.pid;
+function conferirAtivacoes(){
+ if(modo!=='host'||!ligado||!G?.S||G.tela!=='acao')return;
+ const i=G.S.p.findIndex((p,i)=>pediu(i)&&podeAtivar(G.S,i));
+ if(i>=0)enviar({a:'ativar',i});
+}
+function fichaObj(i){
+ const S=G.S,p=S.p[i],[texto,medida,meta]=OBJETIVOS[p.c][p.obj],b=BENEFICIOS[p.c];
+ let h=`<div class="card sel"><h3>${texto}</h3><p>${p.feito?'<b class="ok">Cumprido.</b>':`Progresso: ${Math.min(medida(S,p),meta)} de ${meta}.`}</p></div>
+ <div class="card"><p class="dim">Benefício</p><h3>${b.n}</h3><p>${b.d}.</p><p class="rust">Para ativar: ${textoCusto(b)}. Ativar revela o seu objetivo a todos.</p>`;
+ if(p.ativou)h+=`<p class="ok">Ativo.</p>`;
+ else if(p.feito)h+=`<button class="go" data-a="ativar" data-v="${i}" ${G.tela==='acao'&&podeAtivar(S,i)?'':'disabled'}>Revelar e ativar</button><p class="dim">${G.tela!=='acao'?'Dá para ativar quando o grupo estiver escolhendo ações.':podeAtivar(S,i)?'Você escolhe o momento.':'Falta recurso ou vida para pagar.'}</p>`;
+ return h+'</div>';
+}
+function escolhasIntro(){
+ const S=G.S;
+ if(modo!=='local')return eu>=0?`<h3>Só para os seus olhos</h3>`+fichaObj(eu):'';
+ return `<div class="card"><h3>Objetivos secretos</h3><p>Cada um recebeu um objetivo sorteado. Passem o celular e abram o botão Objetivo, um por vez.</p></div>`;
+}
+function revelacao(S){
+ return `<div class="card"><h3>Objetivos revelados</h3>${S.p.map(p=>p.bot?'':`<div class="plano"><div class="row"><b>${esc(p.nome)}</b><span class="${p.feito?'ok':'bad'}">${p.ativou?'cumpriu e ativou':p.feito?'cumpriu, não ativou':'falhou'}</span></div><p class="dim">${OBJETIVOS[p.c][p.obj][0]}</p></div>`).join('')}</div>`;
+}
+function avisoObj(S){
+ const ativos=(S.beneficios||[]).map(c=>BENEFICIOS[c].n);
+ let h=ativos.length?`<p class="ok">Benefícios ativos: ${ativos.join(', ')}.</p>`:'';
+ if(modo!=='local'&&eu>=0&&S.p[eu].feito&&!S.p[eu].ativou&&!S.p[eu].morto)h+=`<p class="rust">Você cumpriu seu objetivo. Veja no botão Objetivo.</p>`;
+ return h;
+}
+
 /* ---------- telas ---------- */
 function topo(S){
  const r=S.r;
- return `<div class="row"><h2>Dia ${S.dia} de 7</h2><h3 class="rust">${TURNOS[S.turno]}</h3></div>
- <div class="res"><div>Comida<b>${r.comida}</b></div><div>Água<b>${r.agua}</b></div><div>Sucata<b>${r.sucata}</b></div><div>Remédio<b>${r.remedio}</b></div><div>Munição<b>${r.municao}</b></div><div>Barricada<b>${S.bar}</b></div><div style="grid-column:span 2">Obras<b style="font-size:13px;line-height:26px">${S.obras.map(k=>OBRAS[k].n.split(' ')[0]).join(', ')||'nenhuma'}</b></div></div>`;
+ return `<div class="row"><h2>Dia ${S.dia} <span class="dim">de 7</span></h2><div class="fases">${TURNOS.map((t,i)=>`<span class="${i===S.turno?'on':''}">${t}</span>`).join('')}</div></div>
+ <div class="res">${[['Comida',r.comida],['Água',r.agua],['Sucata',r.sucata],['Remédio',r.remedio],['Munição',r.municao],['Defesa',S.bar]].map(([n,v])=>`<div><b>${v}</b>${n}</div>`).join('')}</div>${S.obras.length?`<p class="dim">Obras: ${S.obras.map(k=>OBRAS[k].n).join(', ')}</p>`:''}`;
 }
 function grupo(S){
  return `<div class="card">${S.p.map((p,i)=>{const c=CLASSES[p.c];return `<div><div class="row"><span><b>${esc(p.nome)}</b> <span class="dim">${c.n}${p.fome?', com fome':''}${p.sede?', com sede':''}${modo!=='local'&&G.online[i]===false?', desconectado':''}</span></span><span class="${p.hp<=c.hp/3?'bad':''}">${p.morto?'morto':p.hp<=0?'caído':p.hp+'/'+c.hp}</span></div><div class="bar"><i style="width:${p.hp/c.hp*100}%"></i></div></div>`}).join('')}</div>`;
@@ -773,43 +975,47 @@ function ator(S,P){
  return emPe(eu)?eu:null;
 }
 function quadro(S,P,quem){
- const aj=ajudasAtuais(),meu=quem!==null&&modo!=='local'?S.p[eu]:null;
- return `<div class="card"><h3>Plano do período</h3>${S.p.map((p,i)=>{
-  const a=P.acoes[i],caido=p.morto||p.hp<=0,sem=a&&['descanso','segurar'].includes(a.tipo);
-  const s=a&&!sem?sorte(S,p,attrDe(a.tipo)).v:null;
-  const ajud=aj.findIndex((alvo,j)=>alvo===i&&j!==i);
-  let h=`<div class="plano"><div class="row"><b>${esc(p.nome)}${i===eu?' (você)':''}</b><span class="${a?'':'dim'}">${caido?(p.morto?'morto':'caído'):a?esc(rotuloAcao(S,a)):p.bot?'bot espera os outros':'escolhendo...'}</span></div>`;
-  if(s!==null)h+=`<p class="dim">sorte ${sinal(s)}${ajud>=0?`, +2 com ajuda de ${esc(S.p[ajud].nome)}`:''}</p>`;
-  if(modo!=='local'&&eu>=0&&i!==eu&&a&&!sem&&!S.p[eu].morto&&S.p[eu].hp>2&&(ajud<0||ajud===eu))h+=`<button class="mini ${aj[eu]===i?'sel':''}" data-a="ajudar" data-v="${i}">${aj[eu]===i?'Ajudando. Toque para desistir':'Ajudar: +2 no dado, -2 de vida sua'}</button>`;
-  if(!caido&&!p.bot&&i!==quem&&(modo==='local'||podeAssumir(i)&&(!conectado(i)||!a)))h+=`<button class="mini" data-a="assumir" data-v="${i}">${modo==='local'?'Trocar escolha':'Escolher por '+esc(p.nome)}</button>`;
-  return h+'</div>'}).join('')}</div>`;
+ const A=ajudasValidas(S,P.acoes,ajudasAtuais()),minha=eu>=0?P.acoes[eu]:null;
+ return `<div class="time">${S.p.map((p,i)=>{
+  const c=CLASSES[p.c],a=P.acoes[i],caido=p.morto||p.hp<=0,pc=Math.round(p.hp/c.hp*100);
+  const s=comRolagem(a)?sorte(S,p,attrDe(a.tipo),A).v:null,de=A.de[i];
+  let h=`<div class="membro ${i===quem?'vez':''} ${p.morto?'morto':''}">
+  <div class="cab"><span class="anel" style="background:conic-gradient(${p.hp<=c.hp/3?'var(--bad)':'var(--ok)'} ${pc}%,var(--line) 0)"><i>${p.hp}</i></span><div><b>${esc(p.nome)}${i===eu?' (você)':''}</b><small>${c.n}${p.fome?', fome':''}${p.sede?', sede':''}${modo!=='local'&&G.online[i]===false?', off':''}</small></div></div>
+  <p class="${a?'':'dim'}">${caido?(p.morto?'Morto':'Caído'):a?esc(rotuloAcao(S,a)):p.bot?'Bot espera os outros':'Escolhendo...'}${s!==null?` <span class="${s<0?'bad':'ok'}">${sinal(s)}</span>`:''}</p>`;
+  if(de!==undefined)h+=`<small class="ok">Ajuda de ${esc(S.p[de].nome)}</small>`;
+  if(modo!=='local'&&eu>=0&&i!==eu&&comRolagem(a)&&!S.p[eu].morto&&S.p[eu].hp>2&&(de===undefined||de===eu)){
+   const ja=regDe(ajudas,eu)?.alvo===i;
+   h+=`<button class="mini ${ja?'sel':''}" data-a="ajudar" data-v="${i}" ${!ja&&!comRolagem(minha)?'disabled':''}>${ja?'Desistir de ajudar':'Ajudar'}</button>`;
+  }
+  if(!caido&&!p.bot&&i!==quem&&(modo==='local'||podeAssumir(i)&&(!conectado(i)||!a)))h+=`<button class="mini" data-a="assumir" data-v="${i}">${modo==='local'?'Trocar':'Escolher por'}</button>`;
+  return h+'</div>'}).join('')}</div>`+(modo!=='local'&&eu>=0?'<p class="dim">Ajudar: o colega ganha +5. Você perde 2 de vida e a sua ação sai com -5 (precisa ser uma ação com dado).</p>':'');
 }
 function telaAcao(){
  const S=G.S,P=planoAtual(),quem=ator(S,P);
- let h=topo(S)+retratos(S)+(S.turno===2?`<p class="rust">Ameaça lá fora: ${evento(S)===5?'desconhecida':S.ameaca}. Barricada: ${S.bar}.</p>`:'')+quadro(S,P,quem);
+ let h=topo(S)+(S.turno===2?`<p class="rust">Horda lá fora: ${evento(S)===5?'tamanho desconhecido':S.ameaca+' de ameaça'}.</p>`:'')+avisoObj(S)+quadro(S,P,quem);
  if(quem!==null){
   const p=S.p[quem],c=CLASSES[p.c],atual=P.acoes[quem],sel=UI.sel.de===quem?UI.sel:{};
   /* disponibilidade sem contar a própria escolha */
   const regs=S.p.map((x,i)=>i===quem?null:regDe(planos,i)||null),r=montarPlano(S,regs).r;
-  h+=`<h3>${modo==='local'?'Passe o celular para '+esc(p.nome):quem===eu?'Sua escolha':'Escolhendo por '+esc(p.nome)}</h3><p class="dim">${c.n}, ${p.hp}/${c.hp} de vida. ${c.pro}. ${c.con}.</p>`;
+  h+=`<h3>${modo==='local'?'Passe o celular para '+esc(p.nome):quem===eu?'Sua escolha':'Escolhendo por '+esc(p.nome)}</h3><p class="dim">${c.pro}. ${c.con}.</p>`;
   const marcado=sel.tipo||atual?.tipo;
-  h+=opcoes(S).map(([k,n,at])=>{
-   const usadas=r.n[k]||0,cheia=usadas>=MAX_IGUAL,semSucata=k==='reforcar'&&S.r.sucata-r.sucata<1,semBala=k==='atirar'&&S.r.municao-r.municao<1;
-   const s=at?sorte(S,p,at).v:null;
-   return `<button class="${marcado===k?'sel':''}" data-a="tipo" data-v="${k}" ${cheia||semSucata||semBala?'disabled':''}><div class="row"><span>${n}</span>${at?`<span class="${s<0?'bad':'ok'}">sorte ${sinal(s)}</span>`:''}</div><span class="dim">${cheia?'lotada, 2 de 2':semSucata?'sem sucata':semBala?'sem munição':(P.r.n[k]||0)+' de 2'}</span></button>`}).join('');
+  h+=`<div class="acoes">`+opcoes(S).map(([k,n,at])=>{
+   const cheia=(r.n[k]||0)>=MAX_IGUAL,semSucata=k==='reforcar'&&S.r.sucata-r.sucata<1,semBala=k==='atirar'&&S.r.municao-r.municao<1;
+   const s=at?sorte(S,p,at).v:null,custoTxt=n.match(/\((.*)\)/)?.[1];
+   return `<button class="${marcado===k?'sel':''}" data-a="tipo" data-v="${k}" ${cheia||semSucata||semBala?'disabled':''}><b>${n.split(' (')[0]}</b>${custoTxt?`<span class="dim">${custoTxt}</span>`:''}<span class="pe"><span class="dim">${cheia?'lotada':semSucata?'sem sucata':semBala?'sem munição':(P.r.n[k]||0)+' de 2'}</span>${at?`<span class="${s<0?'bad':'ok'}">sorte ${sinal(s)}</span>`:''}</span></button>`}).join('')+`</div>`;
   const marca=v=>atual?.tipo===sel.tipo&&atual.alvo===v?'sel':'';
-  if(sel.tipo==='busca')h+=`<h3>Onde?</h3>`+Object.entries(LOCAIS).map(([k,v])=>`<button class="${marca(k)}" data-a="alvo" data-v="${k}">${v[0]} <span class="dim">${v[1]}</span></button>`).join('');
-  if(sel.tipo==='obra')h+=`<h3>O quê?</h3>`+Object.entries(OBRAS).map(([k,o])=>{const m=motivo(S,p,{tipo:'obra',alvo:k},r);return `<button class="${marca(k)}" data-a="alvo" data-v="${k}" ${m?'disabled':''}>${o.n}, ${custo(S,p,k)} sucata${m?' ('+m+')':''}<br><span class="dim">${o.d}</span></button>`}).join('');
-  if(sel.tipo==='curar')h+=`<h3>Quem?</h3>`+S.p.map((q,i)=>q.morto?'':`<button class="${marca(i)}" data-a="alvo" data-v="${i}">${esc(q.nome)} <span class="dim">${q.hp}/${CLASSES[q.c].hp}</span></button>`).join('');
+  if(sel.tipo==='busca')h+=`<h3 id="sub">Onde?</h3><div class="acoes">`+Object.entries(LOCAIS).map(([k,v])=>`<button class="${marca(k)}" data-a="alvo" data-v="${k}"><b>${v[0]}</b><span class="dim">${v[1]}</span></button>`).join('')+`</div>`;
+  if(sel.tipo==='obra')h+=`<h3 id="sub">O quê?</h3><div class="acoes">`+Object.entries(OBRAS).map(([k,o])=>{const m=motivo(S,p,{tipo:'obra',alvo:k},r);return `<button class="${marca(k)}" data-a="alvo" data-v="${k}" ${m?'disabled':''}><b>${o.n}</b><span class="dim">${o.d}</span><span class="pe">${custo(S,p,k)} sucata${m?', '+m:''}</span></button>`}).join('')+`</div>`;
+  if(sel.tipo==='curar')h+=`<h3 id="sub">Quem?</h3><div class="acoes">`+S.p.map((q,i)=>q.morto?'':`<button class="${marca(i)}" data-a="alvo" data-v="${i}"><b>${esc(q.nome)}</b><span class="dim">${q.hp} de ${CLASSES[q.c].hp} de vida</span></button>`).join('')+`</div>`;
  }
- if(comando())h+=`<button class="go" data-a="resolver" ${P.faltam.length?'disabled':''}>${P.faltam.length?'Faltam: '+P.faltam.map(i=>esc(S.p[i].nome)).join(', '):'Resolver o período'}</button>`;
+ if(comando())h+=`<div class="rodape"><button class="go" data-a="resolver" ${P.faltam.length?'disabled':''}>${P.faltam.length?'Faltam: '+P.faltam.map(i=>esc(S.p[i].nome)).join(', '):'Resolver o período'}</button></div>`;
  else h+=`<p class="dim">${P.faltam.length?'Dá para mudar até o anfitrião resolver.':'Todos escolheram. O anfitrião resolve quando o grupo fechar.'}</p>`;
  return h;
 }
 function telaResultado(){
  const S=G.S,novo=chaveTela!==ultimoDado;ultimoDado=chaveTela;
- return topo(S)+retratos(S)+`<h3>O que aconteceu</h3>`+(G.res||[]).map(r=>`<div class="card"><div class="row"><b>${esc(S.p[r.i].nome)}</b><span class="dim">${esc(r.rot)}</span></div>${r.dado?`<div class="die ${novo?'rola ':''}${r.t<2?'bad':r.t>2?'ok':''}">${+r.total}</div><p style="text-align:center">Dado ${+r.dado}${r.s.m.map(m=>`, ${esc(m[0])} ${sinal(+m[1])}`).join('')}. <b>${TIERS[r.t]}</b></p>`:''}<p>${esc(r.txt)}</p></div>`).join('')
- +(comando()?`<button class="go" data-a="avancar">Continuar</button>`:'<p>Aguardando o anfitrião.</p>');
+ return topo(S)+retratos(S)+`<h3>O que aconteceu</h3>`+(G.res||[]).map(r=>`<div class="card lance">${r.dado?`<div class="die ${novo?'rola ':''}${r.t<2?'bad':r.t>2?'ok':''}">${+r.total}</div>`:'<div class="die dim">-</div>'}<div><b>${esc(S.p[r.i].nome)}</b> <span class="dim">${esc(r.rot)}</span>${r.dado?`<br><span class="dim">${TIERS[r.t]}: dado ${+r.dado}${r.s.m.map(m=>`, ${esc(m[0])} ${sinal(+m[1])}`).join('')}</span>`:''}<p>${esc(r.txt)}</p></div></div>`).join('')
+ +(comando()?`<div class="rodape"><button class="go" data-a="avancar">Continuar</button></div>`:'<p>Aguardando o anfitrião.</p>');
 }
 const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Todos escolhem a ação à vista do grupo, no máximo 2 na mesma, e o período se resolve de uma vez.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite.</p></div></details>`;
 const fichaClasse=c=>`<p class="dim"><span class="ok">+1 ${CLASSES[c].pos.join(' e ')}</span>. <span class="bad">-2 ${CLASSES[c].neg.join(' e ')}</span>.<br>${CLASSES[c].pro}. ${CLASSES[c].con}.</p>`;
@@ -821,7 +1027,7 @@ function listaClasses(){
   return `<button class="${minha?'sel':''}" data-a="classe" data-v="${k}" aria-pressed="${minha}" ${dono>=0&&!minha&&!deBot?'disabled':''}><div class="row"><b>${c.n}</b><span class="dim">${minha?'sua, toque para soltar':dono>=0?'com '+esc(G.jogadores[dono].nome):'livre'}</span></div>${fichaClasse(k)}</button>`}).join('');
 }
 const CAPA=`<h1>Sete noites</h1><p>O mundo acabou. Vocês têm uma casa cercada, pouca comida e uma semana até o resgate.</p>`;
-let localLista=Object.keys(CLASSES).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
+let localLista=Object.keys(CLASSES).slice(0,6).map((c,i)=>({nome:'Jogador '+(i+1),classe:c}));
 
 let avisoLogado='';
 function render(){
@@ -868,7 +1074,7 @@ function render(){
    h+=topo(S)+`<div class="card"><h2>O que sobrou da noite</h2>${S.log.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`+grupo(S)+(comando()?`<button class="go" data-a="amanhecer">${S.dia===7?'Ver o nascer do sol':'Amanhecer'}</button>`:'<p>Aguardando o anfitrião.</p>');
   }else{
    const v=S.fim==='vitoria';
-   h+=`<h1 class="${v?'ok':'bad'}">${v?'Sobreviveram':'A base caiu'}</h1><p>${v?'O helicóptero pousa no telhado. Sete noites ficaram para trás.':'Os mortos tomaram a casa no dia '+S.dia+'.'}</p>`+grupo(S);
+   h+=`<h1 class="${v?'ok':'bad'}">${v?'Sobreviveram':'A base caiu'}</h1><p>${v?'O helicóptero pousa no telhado. Sete noites ficaram para trás.':'Os mortos tomaram a casa no dia '+S.dia+'.'}</p>`+revelacao(S)+grupo(S);
   }
  }
  if(modo!=='menu')h+=`<button data-a="sair">${UI.confirma?'Toque de novo para sair':'Sair para o início'}</button>`;
@@ -936,7 +1142,7 @@ app.addEventListener('click',e=>{
  if(a==='ajudar'){if(!ligado||eu<0)return;const r=regDe(ajudas,eu)?.alvo===+v?null:{k:faseKey(),alvo:+v};if(r)ajudas.set(meuId,r);else ajudas.delete(meuId);pub('ajuda/'+meuId,r);return render()}
  if(a==='tipo'||a==='alvo'){
   const quem=ator(G.S,planoAtual());if(quem===null)return;
-  if(a==='tipo'){UI.sel={de:quem,tipo:v};if(['busca','obra','curar'].includes(v))return render()}
+  if(a==='tipo'){UI.sel={de:quem,tipo:v};if(['busca','obra','curar'].includes(v)){render();document.getElementById('sub')?.scrollIntoView({block:'nearest'});return}}
   else UI.sel.alvo=UI.sel.tipo==='curar'?+v:v;
   return escolher(quem,UI.sel.alvo===undefined?{tipo:UI.sel.tipo}:{tipo:UI.sel.tipo,alvo:UI.sel.alvo});
  }
