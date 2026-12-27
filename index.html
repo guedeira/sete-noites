@@ -196,7 +196,10 @@ function amanhecer(S){
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 const PREF='sete-noites-v1-';
-const sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+const limpaCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
+let sala=limpaCodigo(new URLSearchParams(location.search).get('sala'));
+let menu=sala?'entrar':'inicio';
+const marcarSala=v=>{try{history.replaceState(null,'',location.pathname+(v?'?sala='+v:''))}catch(e){}};
 const ler=k=>{try{return JSON.parse(localStorage.getItem(PREF+k))}catch(e){return null}};
 const gravar=(k,v)=>{try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch(e){}};
 const novoCodigo=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x%31]).join('');
@@ -385,14 +388,18 @@ function render(){
  let h=aviso?`<p class="rust" role="status">${esc(aviso)}</p>`:'';
  if(modo==='menu'){
   h+=CAPA;
-  if(sala)h+=`<p class="dim">Sala ${sala}</p>`+escolha()+`<button class="go" data-a="entrar">Entrar na sala</button>`;
-  else{
-   const hs=ler('host'),lc=ler('local');
-   h+=escolha()+`<button class="go" data-a="criar">Criar sala</button><button data-a="local">Jogar em um celular só</button>`;
-   if(hs)h+=`<button data-a="retomar">Retomar a sala ${esc(hs.codigo)}</button>`;
+  const hs=ler('host'),lc=ler('local');
+  if(menu==='inicio'){
+   h+=`<button class="go" data-a="menu" data-v="hospedar">Hospedar uma sala</button><button class="go" data-a="menu" data-v="entrar">Entrar em uma sala</button><button data-a="local">Jogar em um celular só</button>`;
    if(lc&&lc.S)h+=`<button data-a="retomarLocal">Retomar a partida neste celular</button>`;
+   h+=REGRAS;
+  }else if(menu==='hospedar'){
+   h+=`<h2>Hospedar uma sala</h2><p class="dim">Seu celular guarda a partida. Deixe o jogo aberto.</p>`+escolha()+`<button class="go" data-a="criar">Criar sala</button>`;
+   if(hs)h+=`<button data-a="retomar">Retomar a sala ${esc(hs.codigo)}</button>`;
+   h+=`<button data-a="menu" data-v="inicio">Voltar</button>`;
+  }else{
+   h+=`<h2>Entrar em uma sala</h2><input id="codigo" value="${esc(sala)}" maxlength="5" placeholder="Código da sala" aria-label="Código da sala" autocapitalize="characters" autocomplete="off">`+escolha()+`<button class="go" data-a="entrar">Entrar na sala</button><button data-a="menu" data-v="inicio">Voltar</button>`;
   }
-  h+=REGRAS;
  }else if(!G){
   h+=CAPA+`<button data-a="entrar">Tentar de novo</button>`;
  }else{
@@ -427,7 +434,8 @@ const link=()=>location.origin+location.pathname+'?sala='+codigo;
 
 app.addEventListener('input',e=>{
  const t=e.target,i=t.dataset.i;
- if(t.id==='nome')eh.nome=t.value;
+ if(t.id==='codigo'){sala=limpaCodigo(t.value);t.value=sala}
+ else if(t.id==='nome')eh.nome=t.value;
  else if(t.id==='classe'){eh.classe=t.value;render()}
  else if(i!==undefined){localLista[i][t.tagName==='SELECT'?'classe':'nome']=t.value;if(t.tagName==='SELECT')render()}
 });
@@ -437,13 +445,17 @@ app.addEventListener('click',e=>{
  if(a!=='sair')UI.confirma=false;
  if(a==='criar')return abrirSala();
  if(a==='retomar')return abrirSala(ler('host'));
- if(a==='entrar')return entrarSala();
+ if(a==='menu'){menu=v;aviso='';if(v==='inicio'){sala='';marcarSala('')}return render()}
+ if(a==='entrar'){
+  if(sala.length!==5){aviso='Digite o código de 5 caracteres que o anfitrião vê na tela.';return render()}
+  marcarSala(sala);return entrarSala();
+ }
  if(a==='local'){modo='local';G=novoEstado();return mudou()}
  if(a==='retomarLocal'){modo='local';G=ler('local');return mudou()}
  if(a==='copiar'){const falhou=()=>{aviso='Não deu para copiar. Segure o link abaixo.';render()};return navigator.clipboard?navigator.clipboard.writeText(link()).then(()=>{aviso='Link copiado.';render()},falhou):falhou()}
  if(a==='sair'){
   if(!UI.confirma){UI.confirma=true;return render()}
-  if(peer)peer.destroy();peer=null;conHost=null;modo='menu';G=null;aviso='';UI={sel:{},fisico:false,confirma:false};chaveTela='';return render();
+  if(peer)peer.destroy();peer=null;conHost=null;modo='menu';G=null;aviso='';UI={sel:{},fisico:false,confirma:false};chaveTela='';menu='inicio';sala='';marcarSala('');return render();
  }
  if(a==='add'){localLista.push({nome:'Jogador '+(localLista.length+1),classe:'soldado'});return render()}
  if(a==='tirar'){localLista.splice(+v,1);return render()}
