@@ -156,7 +156,7 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 <button id="diag-fechar">Fechar</button></div></div>
 <button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
-const VERSAO='13';
+const VERSAO='14';
 document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
@@ -255,12 +255,12 @@ const depe=S=>S.p.filter(p=>!p.morto&&p.hp>0);
 const CONDICOES=[
  [
   {n:'Orvalho gordo',x:'As folhas pingam e os baldes enchem sozinhos.',r:'Água rende o dobro. Comida e sucata: -2 na sorte.',dobra:['agua'],modAcao:{comida:-2,sucata:-2}},
-  {n:'Névoa no mato',x:'Dá pra colher sem ser visto. E sem ver quem chega.',r:'Comida e sucata rendem o dobro. Dado 5 ou menos: -3 de vida.',dobra:['comida','sucata'],fere:[['comida','sucata'],3]},
+  {n:'Névoa no mato',x:'Dá pra colher sem ser visto. E sem ver quem chega.',r:'Comida e sucata rendem o dobro. Dado 5 ou menos: -2 de vida.',dobra:['comida','sucata'],fere:[['comida','sucata'],2]},
   {n:'Urubus no pasto',x:'Alguma coisa morreu perto. Os feridos precisam de atenção.',r:'Cuidar +3 na sorte. Coleta -2.',mod:{cuidado:3,coleta:-2}},
-  {n:'Pomar do vizinho',x:'As mangas caíram todas de uma vez. As abelhas também.',r:'Comida rende o dobro. Dado 5 ou menos: -2 de vida.',dobra:['comida'],fere:[['comida'],2]}
+  {n:'Pomar do vizinho',x:'As mangas caíram todas de uma vez. As abelhas também.',r:'Comida rende o dobro. Dado 5 ou menos: -1 de vida.',dobra:['comida'],fere:[['comida'],1]}
  ],
  [
-  {n:'Neblina',x:'Ninguém enxerga a dez passos. Nem eles.',r:'Vasculhar rende o dobro. Dado 5 ou menos: -4 de vida.',dobra:['busca'],fere:[['busca'],4]},
+  {n:'Neblina',x:'Ninguém enxerga a dez passos. Nem eles.',r:'Vasculhar rende o dobro. Dado 5 ou menos: -2 de vida.',dobra:['busca'],fere:[['busca'],2]},
   {n:'Portas escancaradas',x:'Alguém passou antes e deixou tudo aberto.',r:'Vasculhar +3 na sorte. Construir -2.',mod:{busca:3,obra:-2}},
   {n:'Dia de mutirão',x:'Seu Nelson ensina pelo rádio. Mãos à obra.',r:'Construir +3 na sorte. Vasculhar -2.',mod:{obra:3,busca:-2}},
   {n:'Mormaço',x:'O calor derruba. Sombra e pano molhado fazem milagre.',r:'Cuidar +4 na sorte. Construir e vasculhar -1.',mod:{cuidado:4,obra:-1,busca:-1}}
@@ -268,13 +268,14 @@ const CONDICOES=[
  [
   {n:'Lua cheia',x:'Dá pra ver cada rosto. Infelizmente.',r:'Lutar e atirar +2 na sorte. Reforçar -2.',mod:{combate:2,obra:-2}},
   {n:'Ventania',x:'O barulho esconde as marteladas. E os passos deles.',r:'Reforçar +3 na sorte. Lutar e atirar -2.',mod:{obra:3,combate:-2}},
-  {n:'Sangue quente',x:'Ninguém aguenta mais esperar atrás da porta.',r:'Lutar e atirar +3 na sorte. Dado 5 ou menos: -3 de vida.',mod:{combate:3},fere:[['lutar','atirar'],3]},
+  {n:'Sangue quente',x:'Ninguém aguenta mais esperar atrás da porta.',r:'Lutar e atirar +3 na sorte. Dado 5 ou menos: -2 de vida.',mod:{combate:3},fere:[['lutar','atirar'],2]},
   {n:'Vela benzida',x:'Dona Cida mandou acender. A mão treme menos.',r:'Cuidar +3 na sorte. Lutar e atirar -1.',mod:{cuidado:3,combate:-1}}
  ]
 ];
 const cond=S=>S.cond?CONDICOES[S.turno][S.cond.i]:null;
-function sortearCond(S){
- const antes=S.condAntes||(S.condAntes=[-1,-1,-1]),l=CONDICOES[S.turno].map((c,i)=>i).filter(i=>i!==antes[S.turno]);
+function sortearCond(S,fere){
+ const antes=S.condAntes||(S.condAntes=[-1,-1,-1]),l=CONDICOES[S.turno].map((c,i)=>i).filter(i=>!!CONDICOES[S.turno][i].fere===fere&&i!==antes[S.turno]);
+ if(!l.length)l.push(antes[S.turno]);
  antes[S.turno]=l[rnd(l.length)];S.cond={i:antes[S.turno]};
 }
 /* atividades em grupo: o jogo sorteia quantos vão. Mais gente = meta mais alta por pessoa e prêmio maior */
@@ -306,8 +307,8 @@ function resolverGrupo(S,quem){
  const t=soma>=G_.meta?2:soma>=G_.meta-2*n?1:0;
  let txt;
  if(t===2)txt=A.ganha(S,n,1);
- else if(t===1){txt=A.ganha(S,n,.5);quem.forEach(i=>ferir(S.p[i],2));txt+=' Foi no sufoco: quem foi perdeu até 2 de vida.'}
- else{const x=2+Math.floor(n/3);quem.forEach(i=>ferir(S.p[i],x));txt=`Deu tudo errado. Quem foi perdeu até ${x+1} de vida. ${horda(S,Math.ceil(n/2))}`}
+ else if(t===1){txt=A.ganha(S,n,.5);PROTEGE=S.dia<=2;quem.forEach(i=>ferir(S.p[i],leve(S.p[i],2)));PROTEGE=false;txt+=' Foi no sufoco: quem foi perdeu até 2 de vida.'}
+ else{const x=2+Math.floor(n/3);PROTEGE=S.dia<=2;quem.forEach(i=>ferir(S.p[i],leve(S.p[i],x)));PROTEGE=false;txt=`Deu tudo errado. Quem foi perdeu até ${x+1} de vida. ${horda(S,Math.ceil(n/2))}`}
  if(S.turno===2){S.ameaca=Math.max(0,S.ameaca+S.extra);S.extra=0}
  G_.res={t,soma,dados,txt};S.cansados={k:S.dia+'-'+S.turno,l:quem.slice()};
  historia(S,`${A.t} (${quem.map(i=>S.p[i].nome).join(', ')}): ${soma} de ${G_.meta}. ${txt}`);
@@ -420,7 +421,7 @@ function iniciarNoite(S){
  S.dano=0;S.log=[];
  const n=depe(S).length;
  S.ameaca=Math.round(vivos(S).length*forcaNoite(S.dia)*{2:2,3:2.35,4:2.15,5:2.45,6:2.55}[S.p.length]+S.obras.length*Math.ceil(S.p.length/3)+S.p.filter(p=>p.c==='brutamontes'&&!p.morto).length*2+d(6));
- S.ameaca=Math.round(S.ameaca*S.cfg.forca*{2:.60,3:.70,4:.84,5:.82,6:.81}[S.p.length])+S.extra;S.extra=0;
+ S.ameaca=Math.round(S.ameaca*S.cfg.forca*{2:.76,3:.86,4:.96,5:.89,6:.85}[S.p.length])+S.extra;S.extra=0;
  if(evento(S)===2){S.r.agua+=4}
  if(evento(S)===4&&n){const a=depe(S),p=a[rnd(a.length)];S.log.push(`${p.nome} está com febre: -${ferir(p,3)} de vida.`)}
 }
@@ -619,7 +620,7 @@ function resolver(S,acoes,ajudas){
    g.forEach(([k,v])=>mexe(S,k,v));
    if(g.length)x.txt+=` ${K.n}: rendeu o dobro.`;
   }
-  if(K?.fere&&x.dado&&x.dado<=5&&K.fere[0].includes(a.tipo))x.txt+=` ${K.n}: -${ferir(p,K.fere[1])} de vida.`;
+  if(K?.fere&&x.dado&&x.dado<=5&&K.fere[0].includes(a.tipo)){PROTEGE=S.dia<=2;x.txt+=` ${K.n}: -${ferir(p,leve(p,K.fere[1]))} de vida.`;PROTEGE=false}
   if(x.dado)x.cena=x.dado===1||x.dado===20?CENAS[x.dado][a.tipo]:LANCE[x.t<2?'ruim':x.t>2?'bom':'meio'][rnd(3)];
   const mais=k=>Math.max(0,S.r[k]-antes[k]);
   p.st.dano+=S.dano-dano;p.st.defesa+=Math.max(0,S.bar-bar);
@@ -657,7 +658,9 @@ const todosPerdem=(S,x,menos)=>depe(S).forEach(p=>p!==menos&&machuca(p,x));
 const horda=(S,q)=>{S.extra+=q;return `A horda ganhou +${q}.`};
 const chance=x=>Math.random()<x;
 /* diferente de machuca, pode deixar caído */
-const tomba=(p,x)=>{const v=Math.min(x,p.hp);p.hp-=v;return `${p.nome} perdeu ${v} de vida${p.hp?'':' e caiu'}.`};
+let PROTEGE=false;
+const leve=(p,x)=>PROTEGE?Math.max(0,Math.min(x,p.hp-1-(p.c==='engenheiro'))):x;
+const tomba=(p,x)=>{const v=Math.max(0,Math.min(x,p.hp-(PROTEGE?1:0)));p.hp-=v;return `${p.nome} perdeu ${v} de vida${p.hp?'':' e caiu'}.`};
 const tombaAlguem=(S,x)=>depe(S).length?tomba(alguem(S),x):'';
 const curaTodos=(S,x)=>depe(S).forEach(p=>cura(p,x));
 const muro=(S,q)=>{const v=Math.max(0,S.bar+q)-S.bar;S.bar+=v;return `Defesa ${v<0?'':'+'}${v}.`};
@@ -673,20 +676,20 @@ function desaba(S){
    tipo: 'ruim' (só há o mal menor), 'bom' (ganho com preço pequeno), 'risco' (muito bom ou muito ruim) */
 const TIPOS={ruim:'Má notícia',bom:'Sorte',risco:'Aposta'};
 const DILEMAS=[
- {tipo:'ruim',pessoa:1,t:'Manga rasgada',x:'Alguém voltou do mato escondendo o braço. Ninguém viu o que houve.',dica:'Quem for trancado no quartinho perde 5.',
-  f:(S,p)=>`${chance(.5)?'Era só arame farpado.':'Havia marca de dente. Cortaram a febre a tempo.'} ${tomba(p,5)}`},
- {tipo:'ruim',pessoa:1,t:'O refém do posto',x:'O bando do posto quer um de vocês até o sol nascer. Ou queimam a casa.',dica:'Quem for perde 6.',
-  f:(S,p)=>`${p.nome} voltou calado e sem os sapatos. ${tomba(p,6)}`},
- {tipo:'ruim',pessoa:1,t:'No fundo do poço',x:'A bomba engasgou em alguma coisa lá embaixo. Alguém tem que descer.',dica:'Quem descer perde 5.',
-  f:(S,p)=>`Era um sapato. Com o pé. A bomba voltou. ${tomba(p,5)}`},
+ {tipo:'ruim',pessoa:1,t:'Manga rasgada',x:'Alguém voltou do mato escondendo o braço. Ninguém viu o que houve.',dica:'Quem for trancado no quartinho perde 3.',
+  f:(S,p)=>`${chance(.5)?'Era só arame farpado.':'Havia marca de dente. Cortaram a febre a tempo.'} ${tomba(p,3)}`},
+ {tipo:'ruim',pessoa:1,t:'O refém do posto',x:'O bando do posto quer um de vocês até o sol nascer. Ou queimam a casa.',dica:'Quem for perde 3.',
+  f:(S,p)=>`${p.nome} voltou calado e sem os sapatos. ${tomba(p,3)}`},
+ {tipo:'ruim',pessoa:1,t:'No fundo do poço',x:'A bomba engasgou em alguma coisa lá embaixo. Alguém tem que descer.',dica:'Quem descer perde 3.',
+  f:(S,p)=>`Era um sapato. Com o pé. A bomba voltou. ${tomba(p,3)}`},
  {tipo:'ruim',t:'Cupim na viga',x:'A viga mestra esfarela na mão. A casa do seu avô está cansada.',ops:[
   ['Escorar','Sucata -6, defesa -3.',S=>`Escoraram como deu. Sucata -${-mexe(S,'sucata',-6)}. ${muro(S,-3)}`],
   ['Deixar ceder','Defesa -10.',S=>`Um pedaço da varanda veio abaixo. ${muro(S,-10)}`]]},
  {tipo:'ruim',t:'Água amarela',x:'A água saiu cor de ferrugem e cheirando a velório.',ops:[
   ['Ferver tudo','Sucata -4, água -6.',S=>`Queimaram cadeiras no fogão. Sucata -${-mexe(S,'sucata',-4)}, água -${-mexe(S,'agua',-6)}.`],
-  ['Beber assim mesmo','Todos -4.',S=>{todosPerdem(S,4);return 'Fila no banheiro a noite toda: até -4 cada.'}]]},
+  ['Beber assim mesmo','Todos -2.',S=>{todosPerdem(S,2);return 'Fila no banheiro a noite toda: até -2 cada.'}]]},
  {tipo:'ruim',t:'A sirene da usina',x:'Ela disparou sozinha. O vale inteiro levantou a cabeça.',ops:[
-  ['Ir desligar','Um perde 6, horda +3.',S=>`Calou. ${tombaAlguem(S,6)} ${horda(S,3)}`],
+  ['Ir desligar','Um perde 3, horda +3.',S=>`Calou. ${tombaAlguem(S,3)} ${horda(S,3)}`],
   ['Esperar parar','Horda +9.',S=>`Tocou por duas horas. ${horda(S,9)}`]]},
  {tipo:'ruim',t:'Praga no celeiro',x:'Os ratos não têm mais medo. Alguns não têm mais olhos.',ops:[
   ['Queimar o celeiro','Perde uma obra ou parte da defesa.',S=>`O fogo pulou a cerca. ${desaba(S)}`],
@@ -702,8 +705,8 @@ const DILEMAS=[
   ['Pedir material','Defesa +10. Horda +3.',S=>`Chapas e arame no lugar marcado. ${muro(S,10)} ${horda(S,3)}`],
   ['Pedir remédio','Remédio +4. Horda +3.',S=>`A caixa estava lá. Remédio +${mexe(S,'remedio',4)}. ${horda(S,3)}`]]},
  {tipo:'bom',t:'Carreta tombada',x:'Uma carreta de mudança na curva. O motorista já não se importa.',ops:[
-  ['Levar as portas de ferro','Defesa +10. Um perde 2.',S=>`${muro(S,10)} ${tombaAlguem(S,2)}`],
-  ['Levar os colchões','Todos +5. Um perde 2.',S=>{curaTodos(S,5);return `Primeira noite macia: até +5 cada. ${tombaAlguem(S,2)}`}]]},
+  ['Levar as portas de ferro','Defesa +10. Um perde 1.',S=>`${muro(S,10)} ${tombaAlguem(S,1)}`],
+  ['Levar os colchões','Todos +5. Um perde 1.',S=>{curaTodos(S,5);return `Primeira noite macia: até +5 cada. ${tombaAlguem(S,1)}`}]]},
  {tipo:'bom',t:'Chuva limpa',x:'Pela primeira vez em semanas, a chuva não fede.',ops:[
   ['Montar calhas','Coletor de chuva. Sucata -3.',S=>`${ergue(S,'coletor')} Sucata -${-mexe(S,'sucata',-3)}.`],
   ['Tomar banho','Todos +4. Defesa -2.',S=>{curaTodos(S,4);return `Alguém até riu. Até +4 cada. ${muro(S,-2)}`}]]},
@@ -711,24 +714,24 @@ const DILEMAS=[
   ['Cão de guarda','Horda -6. Comida -4.',S=>{S.extra-=6;return `Ele late antes de qualquer um ver. Horda -6. Comida -${-mexe(S,'comida',-4)}.`}],
   ['Cão de colo','Todos +3. Comida -4.',S=>{curaTodos(S,3);return `Dorme encostado nos feridos: até +3 cada. Comida -${-mexe(S,'comida',-4)}.`}]]},
  {tipo:'risco',t:'Hospital Santa Rita',x:'A luz do terceiro andar acendeu. A Dra. Helena sumiu lá.',ops:[
-  ['Subir','55%: enfermaria e todos +6. 45%: dois perdem 8.',S=>{if(chance(.55)){curaTodos(S,6);return `Helena deixou tudo arrumado. ${ergue(S,'enfermaria')} Até +6 cada.`}return `Quem acendeu a luz não era ela. ${tombaAlguem(S,8)} ${tombaAlguem(S,8)}`}],
-  ['Só a farmácia','70%: remédio +3. 30%: um perde 6.',S=>chance(.7)?`Prateleira esquecida. Remédio +${mexe(S,'remedio',3)}.`:`Algo saiu de trás do balcão. ${tombaAlguem(S,6)}`]]},
+  ['Subir','55%: enfermaria e todos +6. 45%: dois perdem 4.',S=>{if(chance(.55)){curaTodos(S,6);return `Helena deixou tudo arrumado. ${ergue(S,'enfermaria')} Até +6 cada.`}return `Quem acendeu a luz não era ela. ${tombaAlguem(S,4)} ${tombaAlguem(S,4)}`}],
+  ['Só a farmácia','70%: remédio +3. 30%: um perde 3.',S=>chance(.7)?`Prateleira esquecida. Remédio +${mexe(S,'remedio',3)}.`:`Algo saiu de trás do balcão. ${tombaAlguem(S,3)}`]]},
  {tipo:'risco',t:'O helicóptero caído',x:'Era o resgate de outra família. A carga ainda está lacrada.',ops:[
   ['Abrir a carga','50%: todos com vida cheia. 50%: horda +12.',S=>{if(chance(.5)){curaTodos(S,99);return 'Kit militar completo. Todos com vida cheia.'}return `O alarme da caixa gritou. ${horda(S,12)}`}],
-  ['Só a lataria','Defesa +6. Um perde 4.',S=>`${muro(S,6)} ${tombaAlguem(S,4)}`]]},
- {tipo:'risco',pessoa:1,t:'O porão do Coronel',x:'Ele guardava de tudo lá embaixo. Também guardava a família.',dica:'60%: defesa +14. 40%: cai.',
-  f:(S,p)=>chance(.6)?`${p.nome} subiu arrastando grades de ferro. ${muro(S,14)}`:`A família ainda estava lá. ${tomba(p,99)}`},
- {tipo:'risco',pessoa:1,t:'A antena da serra',x:'De lá se vê o vale inteiro. A escada está podre.',dica:'55%: torre e horda -8. 45%: perde 9.',
-  f:(S,p)=>{if(chance(.55)){S.extra-=8;return `${p.nome} chegou ao topo. ${ergue(S,'torre')} Horda -8.`}return `O degrau quebrou. ${tomba(p,9)}`}},
+  ['Só a lataria','Defesa +6. Um perde 2.',S=>`${muro(S,6)} ${tombaAlguem(S,2)}`]]},
+ {tipo:'risco',pessoa:1,t:'O porão do Coronel',x:'Ele guardava de tudo lá embaixo. Também guardava a família.',dica:'60%: defesa +14. 40%: perde 8.',
+  f:(S,p)=>chance(.6)?`${p.nome} subiu arrastando grades de ferro. ${muro(S,14)}`:`A família ainda estava lá. ${tomba(p,8)}`},
+ {tipo:'risco',pessoa:1,t:'A antena da serra',x:'De lá se vê o vale inteiro. A escada está podre.',dica:'55%: torre e horda -8. 45%: perde 5.',
+  f:(S,p)=>{if(chance(.55)){S.extra-=8;return `${p.nome} chegou ao topo. ${ergue(S,'torre')} Horda -8.`}return `O degrau quebrou. ${tomba(p,5)}`}},
  {tipo:'risco',t:'Os irmãos da Capela',x:'Vinte pessoas de branco oferecem um mutirão. Sorriem demais.',ops:[
   ['Aceitar','60%: defesa +15. 40%: levam tudo.',S=>chance(.6)?`Rezaram e martelaram até o fim. ${muro(S,15)}`:`Era dízimo forçado. Comida -${-mexe(S,'comida',-12)}, remédio -${-mexe(S,'remedio',-3)}. ${muro(S,-6)}`],
   ['Recusar','Horda +6.',S=>`Voltaram cantando, com os mortos atrás. ${horda(S,6)}`]]},
  {tipo:'risco',t:'O frasco azul',x:'Rótulo da usina: "protótipo". Seu Nelson jura que cura.',ops:[
-  ['Todos tomam','55%: vida cheia. 45%: todos -5.',S=>{if(chance(.55)){curaTodos(S,99);return 'As feridas fecharam na hora. Todos com vida cheia.'}todosPerdem(S,5);return 'Vomitaram azul até clarear. Até -5 cada.'}],
+  ['Todos tomam','55%: vida cheia. 45%: todos -3.',S=>{if(chance(.55)){curaTodos(S,99);return 'As feridas fecharam na hora. Todos com vida cheia.'}todosPerdem(S,3);return 'Vomitaram azul até clarear. Até -3 cada.'}],
   ['Jogar fora','A dúvida pesa: todos -1.',S=>{todosPerdem(S,1);return 'Ninguém parou de pensar no frasco. Até -1 cada.'}]]},
  {tipo:'risco',t:'A ponte do Arrependido',x:'Dinamite velha e um único caminho para o vale.',ops:[
   ['Explodir','60%: horda -16. 40%: defesa -12.',S=>{if(chance(.6)){S.extra-=16;return 'A ponte caiu cheia deles. Horda -16.'}return `Explodiu cedo, perto de casa. ${muro(S,-12)}`}],
-  ['Guardar a pólvora','Munição +5. Um perde 3.',S=>`Munição +${mexe(S,'municao',5)}. ${tombaAlguem(S,3)}`]]}
+  ['Guardar a pólvora','Munição +5. Um perde 2.',S=>`Munição +${mexe(S,'municao',5)}. ${tombaAlguem(S,2)}`]]}
 ];
 /* opções do dilema atual: [rótulo, dica] */
 function opcoesDil(S){
@@ -736,15 +739,44 @@ function opcoesDil(S){
  return D.pessoa?S.dil.alvos.map(i=>[S.p[i].nome,'']):D.ops.map(o=>[o[0],o[1]]);
 }
 /* cada dia sorteia em que período a decisão aparece; às vezes vêm duas */
-function sortearMomentos(dia){
- const a=dia===1?0:rnd(3),l=[a];
- if(Math.random()<.3)l.push((a+1+rnd(2))%3);
- return l;
+/* agenda da semana: 3 sorte, 2 aposta, 1 má notícia, 3 em grupo, 6 condições (2 que machucam), 6 períodos calmos */
+const embaralhar=l=>{for(let i=l.length-1;i>0;i--){const j=rnd(i+1);[l[i],l[j]]=[l[j],l[i]]}return l};
+function sortearAgenda(){
+ for(;;){
+  const ag=Array.from({length:7},()=>[null,null,null]);
+  const dia1=sortear(['bom','grupo']),resto=['bom','bom','bom','risco','risco','ruim','grupo','grupo','grupo'];
+  resto.splice(resto.indexOf(dia1),1);embaralhar(resto);
+  const duplos=embaralhar([1,2,3,4,5,6]).slice(0,2);
+  let ok=true;
+  ag.forEach((dia,d)=>{
+   const meus=d===0?[dia1]:resto.splice(0,duplos.includes(d)?2:1);
+   /* atividade em grupo só de manhã ou à tarde */
+   meus.sort((a,b)=>(b==='grupo')-(a==='grupo')).forEach(tipo=>{
+    const livres=(tipo==='grupo'?[0,1]:d===0?[0,1]:[0,1,2]).filter(t=>!dia[t]);
+    if(livres.length)dia[sortear(livres)]=tipo;else ok=false;
+   });
+  });
+  if(!ok)continue;
+  const vazios=[];ag.forEach((dia,d)=>dia.forEach((x,t)=>{if(!x)vazios.push([d,t])}));
+  embaralhar(vazios);
+  vazios.filter(v=>v[0]>0).slice(0,2).forEach(([d,t])=>ag[d][t]='condfere');
+  vazios.filter(([d,t])=>!ag[d][t]).slice(0,4).forEach(([d,t])=>ag[d][t]='cond');
+  return ag;
+ }
 }
-function novoDilema(S){
+/* o que acontece neste período; a condição já fica sorteada */
+function abrirAgenda(S){
+ if(S.turno===0&&(S.dia-1)%7===0)S.agenda=sortearAgenda();
+ const a=S.agenda[(S.dia-1)%7][S.turno];
+ S.cond=null;S.grupo=null;
+ if(a==='cond'||a==='condfere')sortearCond(S,a==='condfere');
+ return a;
+}
+function novoDilema(S,tipo){
  const emPe=S.p.map((p,i)=>i).filter(i=>!S.p[i].morto&&S.p[i].hp>0);
- let livres=DILEMAS.map((x,i)=>i).filter(i=>!S.usados.includes(i)&&(!DILEMAS[i].pessoa||emPe.length>1));
- if(!livres.length){S.usados=[];livres=DILEMAS.map((x,i)=>i).filter(i=>!DILEMAS[i].pessoa)}
+ const doTipo=DILEMAS.map((x,i)=>i).filter(i=>(!tipo||DILEMAS[i].tipo===tipo)&&(!DILEMAS[i].pessoa||emPe.length>1));
+ let livres=doTipo.filter(i=>!S.usados.includes(i));
+ if(!livres.length){S.usados=S.usados.filter(i=>!doTipo.includes(i));livres=doTipo}
  const i=sortear(livres);S.usados.push(i);S.dil={i,res:null,alvos:DILEMAS[i].pessoa?emPe:null};
 }
 /* votos secretos: só a contagem vai para o estado. Bots votam na hora; empate vai na sorte */
@@ -755,7 +787,9 @@ function apurar(S,votos){
  const conta=ops.map((o,i)=>todos.filter(v=>v===i).length),max=Math.max(...conta);
  const empatados=conta.map((c,i)=>i).filter(i=>conta[i]===max),op=sortear(empatados);
  if(D.pessoa)S.p[S.dil.alvos[op]].st.alvo++;
+ PROTEGE=S.dia<=2;
  const res=D.pessoa?D.f(S,S.p[S.dil.alvos[op]]):D.ops[op][2](S);
+ PROTEGE=false;
   /* decisão à noite mexe na horda que já está lá fora */
  if(S.turno===2){S.ameaca=Math.max(0,S.ameaca+S.extra);S.extra=0}
  Object.assign(S.dil,{op,res,conta,empate:empatados.length>1});
@@ -764,8 +798,8 @@ function apurar(S,votos){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
-const PREF='sete-noites-v10-';
-const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v9/',VALIDADE=172800; /* sala expira em 48h */
+const PREF='sete-noites-v11-';
+const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v10/',VALIDADE=172800; /* sala expira em 48h */
 const limpaCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 let sala=limpaCodigo(new URLSearchParams(location.search).get('sala'));
 let menu=sala?'entrar':'inicio';
@@ -798,13 +832,10 @@ function abrirTurno(){
  if(S.turno===2){iniciarNoite(S);if(checarFim(S))return}
  S.vez=0;G.res=null;G.planos={};
  S.log.forEach(x=>S.turno!==1&&historia(S,x));
- sortearCond(S);historia(S,`${cond(S).n}. ${cond(S).r}`);
- if(S.turno===0){S.momentos=sortearMomentos(S.dia);const l=[0,1].filter(t=>!S.momentos.includes(t));S.grupoTurno=l.length?l[Math.floor(Math.random()*l.length)]:1}
- S.grupo=null;
- if(S.momentos.includes(S.turno)){novoDilema(S);G.tela='dilema'}else irParaAcao();
-}
-function irParaAcao(){
- const S=G.S;G.tela=S.grupoTurno===S.turno&&!S.grupo&&novoGrupo(S)?'grupo':'acao';
+ const a=abrirAgenda(S);
+ if(cond(S))historia(S,`${cond(S).n}. ${cond(S).r}`);
+ if(a==='bom'||a==='risco'||a==='ruim'){novoDilema(S,a);G.tela='dilema'}
+ else G.tela=a==='grupo'&&novoGrupo(S)?'grupo':'acao';
 }
 function avancar(){
  const S=G.S;G.res=null;G.planos={};
@@ -829,7 +860,7 @@ function aplicar(m,chefe){
  }
  else if(m.a==='abrir'&&chefe&&G.tela==='intro')abrirTurno();
  else if(m.a==='apurar'&&chefe&&G.tela==='dilema'&&!S.dil.res)apurar(S,modo==='local'?m.votos:coletarVotos());
- else if(m.a==='seguir'&&chefe&&G.tela==='dilema'&&S.dil.res){if(!checarFim(S))irParaAcao()}
+ else if(m.a==='seguir'&&chefe&&G.tela==='dilema'&&S.dil.res){if(!checarFim(S))G.tela='acao'}
  else if(m.a==='partir'&&chefe&&G.tela==='grupo'&&!S.grupo.res){
   const e=escalacao();if(!e.ok)return false;resolverGrupo(S,e.vao);
  }
@@ -1249,7 +1280,7 @@ function telaResultado(){
   return `<div class="card lance ${c}">${r.dado?`<div class="die ${novo&&q===n-1?'rola ':''}${r.t<2?'bad':r.t>2?'ok':''}" title="dado ${+r.dado}${r.s.m.map(m=>`, ${esc(m[0])} ${sinal(+m[1])}`).join('')}">${+r.total}</div>`:'<div class="die dim">-</div>'}<div><b>${esc(S.p[r.i].nome)}</b> <span class="dim">${esc(r.rot)}</span>${c?`<p class="cena">${c==='vinte'?'20 no dado.':'1 no dado.'} ${esc(r.cena)}</p>`:r.cena?`<p class="dim">${esc(r.cena)}</p>`:''}<p>${esc(r.txt)}</p></div></div>`}).join('')
  +(fim?botaoSeguir('Continuar'):`<div class="rodape"><button data-a="mostrar">Mostrar tudo (${n} de ${res.length})</button></div>`);
 }
-const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Uma vez por dia há uma atividade em grupo: o jogo sorteia quantos vão, e a soma dos dados de quem for precisa bater a meta.</p><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Todos escolhem a ação à vista do grupo, no máximo 2 na mesma, e o período se resolve de uma vez.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite. No modo infinito não há resgate: o jogo vai até todos caírem.</p></div></details>`;
+const REGRAS=`<details><summary>Como funciona</summary><div class="card"><p>Três vezes por semana há uma atividade em grupo: o jogo sorteia quantos vão, e a soma dos dados de quem for precisa bater a meta.</p><p>Cada dia tem manhã (coleta), tarde (busca e obras) e noite (defesa). Todos escolhem a ação à vista do grupo, no máximo 2 na mesma, e o período se resolve de uma vez.</p><p>Rola-se 1D20 e soma-se a sorte. Cada ponto forte vale +1. Cada ponto fraco, ferimento, fome ou sede vale -2.</p><p>Total até 7: falha. De 8 a 13: parcial. 14 ou mais: sucesso. 1 no dado é desastre e 20 é crítico.</p><p>Na noite, a ameaça que o grupo não derrubar bate na barricada, e o que passar fere as pessoas. Cada obra atrai mais mortos.</p><p>Ao amanhecer, todos comem e bebem. Quem fica um dia inteiro caído, morre. O grupo vence se alguém estiver de pé após a sétima noite. No modo infinito não há resgate: o jogo vai até todos caírem.</p></div></details>`;
 const fichaClasse=c=>CLASSES[c].pos.length?`<p class="dim"><span class="ok">+1 ${CLASSES[c].pos.join(' e ')}</span>. <span class="bad">-2 ${CLASSES[c].neg.join(' e ')}</span>.<br>${CLASSES[c].pro}. ${CLASSES[c].con}.</p>`:'<p class="dim">Pato: sem bônus nem fraquezas.</p>';
 const escolha=()=>`<div class="card alerta"><h3>Use um apelido, não o seu nome real</h3><p class="dim">A sala passa por um servidor público.</p><input id="nome" value="${esc(eh.nome)}" maxlength="16" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div>`;
 const prontos=()=>G.jogadores.length>=2&&G.jogadores.every(j=>j.classe);
