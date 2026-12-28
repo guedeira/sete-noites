@@ -156,7 +156,7 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 <button id="diag-fechar">Fechar</button></div></div>
 <button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
-const VERSAO='12';
+const VERSAO='13';
 document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
@@ -776,7 +776,7 @@ const novoCodigo=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>'A
 
 /* G = estado da partida, igual para todos. UI = escolhas só deste aparelho. */
 let G=null,modo='menu',eu=-1,meuId='',UI={sel:{},confirma:false},aviso='';
-let cli=null,ligado=false,estado=null,registros=new Map(),presentes=new Set(),espera=null;
+let cli=null,ligado=false,estado=null,registros=new Map(),presentes=new Set(),espera=null,chamando=null;
 const eh={nome:''};
 
 const app=document.getElementById('app');
@@ -895,7 +895,7 @@ function registrar(extra){
  const r={...(meuRegistro()||{nome:limpaNome(eh.nome,registros.size),classe:null,ts:Date.now()}),...extra};
  registros.set(meuId,r);pub('jogador/'+meuId,r);derivar();mudou();
 }
-function desligar(){clearTimeout(espera);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();ativacoes=new Map();prontosMsg=new Map();vaiMsg=new Map();lidas=0;painel=null;eu=-1}
+function desligar(){clearTimeout(espera);clearInterval(chamando);if(cli)cli.end(true);cli=null;ligado=false;estado=null;registros=new Map();presentes=new Set();votos=new Map();planos=new Map();ajudas=new Map();ativacoes=new Map();prontosMsg=new Map();vaiMsg=new Map();lidas=0;painel=null;eu=-1}
 function conectar(comoAnfitriao,criar){
  log((criar?'criando':'entrando na')+' sala '+sala+' como '+(comoAnfitriao?'anfitrião':'convidado'));
  if(typeof mqtt==='undefined'){aviso='Não consegui carregar o módulo de conexão. Confira a internet e recarregue.';return render()}
@@ -920,15 +920,17 @@ function conectar(comoAnfitriao,criar){
    ligado=true;aviso='';presentes.add(meuId);
    cli.publish(topico('online/'+meuId),'1',{qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}});
    if(criar){criar=false;estado={v:1,tela:'sala',host:meuId};pub('estado',estado);registrar({classe:null});return}
-   clearTimeout(espera);
+   clearTimeout(espera);clearInterval(chamando);
+   /* convidado sem estado se anuncia de novo a cada 2 s: cada anúncio pede uma cópia ao anfitrião */
+   if(!comoAnfitriao)chamando=setInterval(()=>{if(estado||cli!==eu_mesmo)return clearInterval(chamando);if(ligado)cli.publish(topico('online/'+meuId),'1',{qos:1,retain:true,properties:{messageExpiryInterval:VALIDADE}})},2000);
    /* se a sala não responder, o anfitrião republica a cópia dele */
    espera=setTimeout(()=>{
     if(estado)return;
     log('nenhum estado de sala recebido em 5 s');
     const c=ler('copia-'+sala);
     if(comoAnfitriao&&c){estado=c;pub('estado',estado);derivar();mudou()}
-    else{aviso='Sala não encontrada. Confira o código.';render()}
-   },5000);
+    else{aviso='Sala não encontrada. Confira o código e peça ao anfitrião para deixar o jogo aberto na tela.';render()}
+   },comoAnfitriao?5000:15000);
    if(G)mudou();else render();
   });
  });
@@ -941,7 +943,15 @@ function receber(t,texto){
  try{
   const mapa={voto:votos,plano:planos,ajuda:ajudas,ativar:ativacoes,pronto:prontosMsg,vai:vaiMsg}[tipo];
   if(mapa){const v=texto&&ler_msg(texto);if(v)mapa.set(id,v);else mapa.delete(id);if(estado){mudou();if(tipo==='voto')conferirVotacao();if(tipo==='ativar')conferirAtivacoes();if(tipo==='pronto')conferirProntos()}return}
-  if(tipo==='online'){if(texto==='1'||id===meuId)presentes.add(id);else presentes.delete(id)}
+  if(tipo==='online'){
+   if(texto==='1'||id===meuId)presentes.add(id);else presentes.delete(id);
+   if(modo==='host'&&ligado&&estado&&texto==='1'&&id!==meuId)cli.publish(topico('copia'),JSON.stringify({estado,registros:[...registros]}),{qos:1});
+  }
+  else if(t==='copia'){
+   const c=ler_msg(texto);if(!c||modo!=='guest'||estado)return;
+   c.registros.forEach(([i,r])=>{if(!registros.has(i))registros.set(i,r)});
+   aviso='';return receber('estado',JSON.stringify(c.estado));
+  }
   else if(tipo==='jogador'){
    if(!texto){const era=registros.delete(id);if(id===meuId&&era&&estado&&estado.tela==='sala'){desligar();modo='menu';menu='inicio';marcarSala('');aviso='O anfitrião removeu você da sala.';return render()}}
    else{const r=ler_msg(texto);if(!r)return;r.nome=String(r.nome).slice(0,16);registros.set(id,r)}
@@ -949,7 +959,7 @@ function receber(t,texto){
   else if(t==='estado'){
    const novo=ler_msg(texto);if(!novo||!['sala','intro','dilema','abertura','grupo','acao','resultado','noite','fim'].includes(novo.tela))return;
    if(estado&&novo.v<estado.v){if(modo==='host'&&ligado)pub('estado',estado);return}
-   const primeiro=!estado;estado=novo;
+   const primeiro=!estado;estado=novo;if(primeiro){aviso='';clearInterval(chamando)}
    if(modo==='host')gravar('copia-'+sala,estado);
    derivar();
    /* primeira vez na sala: cria o meu registro */
