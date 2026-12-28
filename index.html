@@ -169,7 +169,7 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 <button id="diag-fechar">Fechar</button></div></div>
 <button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
-const VERSAO='15';
+const VERSAO='16';
 document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
@@ -1142,14 +1142,18 @@ function telaGrupo(){
  h+=`<div class="acoes">`+aptos(S).map(i=>{const p=S.p[i],s=sorte(S,p,A.a,null).v,vai=e.vao.includes(i);
   const corpo=`<b>${esc(p.nome)}</b><br><span class="dim">${CLASSES[p.c].n}, ${p.hp} de vida</span><br><span class="${s<0?'bad':'ok'}">${sinal(s)} na sorte</span><br><small class="motivos">${motivos(sorte(S,p,A.a,null).m)}</small><br><span>${vai?'Vai':!toca&&!p.bot&&vaiDe(p.id)?'Fica':'...'}</span>`;
   return toca?`<button class="${vai?'sel':''}" data-a="escalar" data-v="${i}">${corpo}</button>`:`<div class="card ${vai?'vai':''}">${corpo}</div>`}).join('')+`</div>`;
- const eu_=!toca&&eu>=0&&aptos(S).includes(eu)?vaiDe(meuId):undefined;
+ const eu_=!toca&&eu>=0&&aptos(S).includes(eu)?vaiDe(meuId)||null:undefined;
  if(eu_!==undefined){
   const cheio=e.vol.length>=Gr.n&&!e.vol.includes(eu);
   h+=`<div class="acoes"><button class="${eu_?.vai?'sel':''}" data-a="vou" data-v="1" ${cheio?'disabled':''}><b>${cheio?'Lotado':'Eu vou'}</b></button><button class="${eu_&&!eu_.vai?'sel':''}" data-a="vou" data-v="0"><b>Eu fico</b></button></div>`;
  }
  if(e.ok){const [a,b,c]=chancesGrupo(S,e.vao);h+=`<div class="card"><h3>Chance deste grupo</h3><div class="barra"><i class="g" style="flex:${a}"></i><i class="meio" style="flex:${b}"></i><i class="p" style="flex:${c}"></i></div><p><b class="ok">${a}% consegue</b>, ${b}% no sufoco, <b class="bad">${c}% falha</b></p></div>`}
- if(comando())h+=`<div class="${e.ok?'rodape':''}"><button class="go" data-a="partir" ${e.ok?'':'disabled'}>${e.ok?'Partir':'Faltam '+(Gr.n-e.vao.length)+' para ir'}</button></div><button data-a="desistir">Ninguém vai (horda +${Gr.n})</button>`;
- else h+=`<p class="dim">${e.ok?'Grupo formado. O anfitrião dá a saída.':'Discutam quem vai.'}</p>`;
+ if(toca)h+=`<div class="${e.ok?'rodape':''}"><button class="go" data-a="partir" ${e.ok?'':'disabled'}>${e.ok?'Partir':'Faltam '+(Gr.n-e.vao.length)+' para ir'}</button></div>`;
+ else{
+  h+=`<p class="dim">${e.ok?'Grupo formado. Saem quando todos derem pronto.':'Faltam '+(Gr.n-e.vao.length)+' para ir.'}</p>`;
+  if(eu>=0)h+=botaoSeguir('',eu_===null?'Responda: vai ou fica':'');
+ }
+ if(comando()){const travado=!toca&&faltamProntos().length&&!demorou();h+=`<button data-a="desistir" ${travado?'disabled':''}>Ninguém vai (horda +${Gr.n})</button>`}
  return h;
 }
 /* '+texto' ganha, '-texto' perde, '55%+texto' com chance */
@@ -1178,7 +1182,7 @@ function telaDilema(){
  const h2=humanosQueVotam();
  h+=botoes(votoDe(meuId));
  h+=`<p class="dim">Voto secreto. ${h2.filter(p=>votoDe(p.id)!==null).length} de ${h2.length} votaram.</p>`;
- return h+(modo==='host'?`<button data-a="apurar">Encerrar votação</button>`:'');
+ return h+(modo==='host'&&demorou()?`<button data-a="apurar">Encerrar votação</button>`:'');
 }
 function urna(){
  const k=chaveDil();
@@ -1223,8 +1227,8 @@ function avisarFase(){
 }
 
 /* ---------- todos confirmam antes de avançar ---------- */
-const chavePronto=()=>`${G.S.cfg.pid}-${G.tela}-${G.S.dia}-${G.S.turno}`;
-const proximoPasso=()=>!G?.S?'':G.tela==='intro'?'abrir':G.tela==='dilema'&&G.S.dil.res?'seguir':G.tela==='resultado'?'avancar':G.tela==='grupo'&&G.S.grupo.res?'voltar':G.tela==='noite'?'amanhecer':'';
+const chavePronto=()=>`${G.S.cfg.pid}-${G.tela}-${G.S.dia}-${G.S.turno}${G.tela==='grupo'&&G.S.grupo?.res?'-fim':''}`;
+const proximoPasso=()=>!G?.S?'':G.tela==='intro'?'abrir':G.tela==='dilema'&&G.S.dil.res?'seguir':G.tela==='resultado'?'avancar':G.tela==='grupo'&&G.S.grupo.res?'voltar':G.tela==='noite'?'amanhecer':G.tela==='acao'&&!planoAtual().faltam.length?'resolver':G.tela==='grupo'&&!G.S.grupo.res&&escalacao().ok?'partir':'';
 const estaPronto=id=>prontosMsg.get(id)?.k===chavePronto();
 const faltamProntos=()=>humanosQueVotam().filter(p=>!estaPronto(p.id));
 function conferirProntos(){
@@ -1232,13 +1236,22 @@ function conferirProntos(){
  if(humanosQueVotam().length&&!faltamProntos().length)enviar({a:proximoPasso()});
 }
 /* no celular único é um botão só; em sala, cada um marca pronto */
-function botaoSeguir(rotulo){
- if(modo==='local')return `<div class="rodape"><button class="go" data-a="${proximoPasso()}">${rotulo}</button></div>`;
- const eu_ok=estaPronto(meuId),f=faltamProntos();
- return `<div class="rodape"><button class="go ${eu_ok?'esperando':''}" data-a="pronto" aria-pressed="${eu_ok}">${eu_ok?'Esperando os outros':'Pronto'}</button></div>`
- +(f.length?`<p class="dim">Falta: ${f.map(p=>esc(p.nome)).join(', ')}</p>`:'')
- +(modo==='host'&&eu_ok&&f.length?`<button data-a="${proximoPasso()}">Avançar sem esperar</button>`:'');
+/* saída de emergência: só depois de 60 s parado, para um celular esquecido não travar a mesa */
+function demorou(){
+ const k=chavePronto();
+ if(UI.parado?.k!==k){clearTimeout(UI.parado?.id);UI.parado={k,t:Date.now(),id:setTimeout(()=>{if(G?.S&&chavePronto()===k)render()},60500)}}
+ return Date.now()-UI.parado.t>=60000;
 }
+/* falta = o que este jogador ainda precisa fazer antes de poder marcar pronto */
+function botaoSeguir(rotulo,falta){
+ if(modo==='local')return `<div class="rodape"><button class="go" data-a="${proximoPasso()}">${rotulo}</button></div>`;
+ const eu_ok=!falta&&estaPronto(meuId),f=faltamProntos(),tarde=demorou();
+ return `<div class="${falta?'':'rodape'}"><button class="go ${eu_ok?'esperando':''}" data-a="pronto" aria-pressed="${eu_ok}" ${falta?'disabled':''}>${falta||(eu_ok?'Esperando os outros':'Pronto')}</button></div>`
+ +(f.length?`<p class="dim">Falta o pronto de: ${f.map(p=>esc(p.nome)).join(', ')}</p>`:'')
+ +(modo==='host'&&tarde&&eu_ok&&f.length&&proximoPasso()?`<button data-a="${proximoPasso()}">Avançar sem esperar</button>`:'');
+}
+/* mudou a escolha: o pronto cai */
+function despronto(){if(modo!=='local'&&prontosMsg.has(meuId)){prontosMsg.delete(meuId);pub('pronto/'+meuId,null)}}
 
 /* ---------- objetivo secreto na tela ---------- */
 const pediu=i=>ativacoes.get(G.S.p[i].id)?.k===G.S.cfg.pid;
@@ -1332,8 +1345,8 @@ function telaAcao(){
   if(sel.tipo==='obra')h+=`<h3 id="sub">O quê?</h3><div class="acoes">`+Object.entries(OBRAS).map(([k,o])=>{const m=motivo(S,p,{tipo:'obra',alvo:k},r);return `<button class="${marca(k)}" data-a="alvo" data-v="${k}" ${m?'disabled':''}><b>${o.n}</b><span class="dim">${o.d}</span><span class="pe">${m||custo(S,p,k)+' sucata'}</span></button>`}).join('')+`</div>`;
   if(sel.tipo==='curar')h+=`<h3 id="sub">Quem?</h3><div class="acoes">`+S.p.map((q,i)=>q.morto?'':`<button class="${marca(i)}" data-a="alvo" data-v="${i}"><b>${esc(q.nome)}</b><span class="dim">${q.hp}/${CLASSES[q.c].hp} de vida</span></button>`).join('')+`</div>`;
  }
- if(comando())h+=`<div class="${P.faltam.length?'':'rodape'}"><button class="go" data-a="resolver" ${P.faltam.length?'disabled':''}>${P.faltam.length?'Faltam '+P.faltam.length:'Rolar os dados'}</button></div>`;
- else if(!P.faltam.length)h+=`<p class="dim">Todos prontos. O anfitrião rola os dados.</p>`;
+ if(modo==='local')h+=`<div class="${P.faltam.length?'':'rodape'}"><button class="go" data-a="resolver" ${P.faltam.length?'disabled':''}>${P.faltam.length?'Faltam '+P.faltam.length:'Rolar os dados'}</button></div>`;
+ else if(eu>=0)h+=botaoSeguir('',P.faltam.includes(eu)?'Escolha sua ação':'');
  return h;
 }
 function telaResultado(){
@@ -1412,6 +1425,7 @@ function render(){
  desenharPainel();
 }
 function escolher(i,a){
+ if(i===eu)despronto();
  const reg={a,t:Date.now()};
  if(modo==='local'){(G.planos||(G.planos={}))[i]=reg;gravar('local',G)}
  else{
@@ -1471,9 +1485,9 @@ app.addEventListener('click',e=>{
  if(a==='infinito'){if(!G||G.tela!=='sala'||!comando())return;G.infinito=!G.infinito;if(modo==='local')return render();if(ligado)publicarEstado();return}
  if(a==='pronto'){if(!ligado||eu<0)return;const r=estaPronto(meuId)?null:{k:chavePronto()};if(r)prontosMsg.set(meuId,r);else prontosMsg.delete(meuId);pub('pronto/'+meuId,r);render();return conferirProntos()}
  if(a==='escalar'){const l=UI.vao?.k===faseKey()?UI.vao.l:[],x=+v;UI.vao={k:faseKey(),l:l.includes(x)?l.filter(i=>i!==x):l.length<G.S.grupo.n?l.concat(x):l};return render()}
- if(a==='vou'){if(!ligado||eu<0)return;const r={k:faseKey(),vai:v==='1',t:vaiDe(meuId)?.t||Date.now()};if(!r.vai)delete r.t;vaiMsg.set(meuId,r);pub('vai/'+meuId,r);return render()}
+ if(a==='vou'){if(!ligado||eu<0)return;despronto();const r={k:faseKey(),vai:v==='1',t:vaiDe(meuId)?.t||Date.now()};if(!r.vai)delete r.t;vaiMsg.set(meuId,r);pub('vai/'+meuId,r);return render()}
  if(a==='mostrar'){clearTimeout(UI.revT);UI.rev={k:chaveTela,n:99,t:0};return render()}
- if(a==='ajudar'){if(!ligado||eu<0)return;const r=regDe(ajudas,eu)?.alvo===+v?null:{k:faseKey(),alvo:+v};if(r)ajudas.set(meuId,r);else ajudas.delete(meuId);pub('ajuda/'+meuId,r);return render()}
+ if(a==='ajudar'){if(!ligado||eu<0)return;despronto();const r=regDe(ajudas,eu)?.alvo===+v?null:{k:faseKey(),alvo:+v};if(r)ajudas.set(meuId,r);else ajudas.delete(meuId);pub('ajuda/'+meuId,r);return render()}
  if(a==='tipo'||a==='alvo'){
   const quem=ator(G.S,planoAtual());if(quem===null)return;
   if(a==='tipo'){UI.sel={de:quem,tipo:v};if(['busca','obra','curar'].includes(v)){render();document.getElementById('sub')?.scrollIntoView({block:'nearest'});return}}
