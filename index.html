@@ -132,6 +132,8 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 @keyframes entra{from{opacity:0}}
 @keyframes passa{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
 .go.esperando{background:var(--card);color:var(--dim);box-shadow:none}
+.dilema{border:2px solid var(--rust)}.dilema.ruim{border-color:var(--bad)}.dilema.bom{border-color:var(--ok)}
+.tipo{font-size:13px;font-weight:700;color:var(--rust)}.ruim .tipo{color:var(--bad)}.bom .tipo{color:var(--ok)}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -151,7 +153,7 @@ body[data-jogo] #diag-abrir,body[data-jogo] #versao{display:none}
 <button id="diag-fechar">Fechar</button></div></div>
 <button id="diag-abrir">Diagnóstico de conexão</button>
 <script>
-const VERSAO='9';
+const VERSAO='10';
 document.querySelectorAll('[data-versao]').forEach(e=>e.textContent=VERSAO);
 const LOG=[];
 function log(m){
@@ -212,13 +214,13 @@ const CLASSES={
  sobrevivente:{n:'Sobrevivente',hp:10,com:1,bebe:1,pos:[],neg:[],pro:'Sem bônus',con:'Sem fraquezas'}
 };
 const NOITES=[
- ['Os primeiros','Poucos errantes, lentos, batendo nas grades. É o teste da base.',1.1],
- ['Apagão','A última lâmpada queima. No escuro, quem luta sofre -2.',1.1],
- ['Chuva podre','Chove forte. Os barris enchem (+4 água), mas reforçar a barricada sofre -2.',1.4],
- ['Saqueadores','Não são mortos. São vivos, e querem a despensa. Se passarem, levam comida.',1.5],
- ['Febre','Alguém acorda ardendo e perde 3 de vida antes do ataque.',1.6],
- ['Silêncio','Nenhum gemido lá fora. Vocês não sabem quantos são.',1.9],
- ['A maré','Todos os mortos do vale vêm de uma vez. Sobrevivam até o sol nascer.',2.3]
+ ['Os primeiros','Vizinhos de pijama batem na grade. Alguns vocês conhecem pelo nome.',1.1],
+ ['Apagão','A usina morreu de vez. No breu, quem luta sofre -2.',1.1],
+ ['Chuva podre','Chove preto. Os barris enchem (+4 água), mas reforçar sofre -2.',1.4],
+ ['O bando do posto','Faróis na estrada. Eles estão vivos e querem a despensa.',1.5],
+ ['Febre','Alguém delira e chama por quem já morreu. Perde 3 antes do ataque.',1.6],
+ ['Silêncio','Nem grilo. Ninguém sabe quantos estão lá fora.',1.9],
+ ['A maré','O vale inteiro sobe a estrada. Aguentem até clarear.',2.3]
 ];
 const OBRAS={
  barricada:{n:'Reforçar barricada',c:2,d:'+3, +5 ou +8 de resistência'},
@@ -581,72 +583,66 @@ function desaba(S){
  if(!S.obras.length)return muro(S,-7);
  const k=sortear(S.obras);S.obras.splice(S.obras.indexOf(k),1);return `${OBRAS[k].n}: destruída.`;
 }
+/* O vale: Dona Cida benze, Dra. Helena sumiu no Santa Rita, Seu Nelson ainda fala no rádio, o bando do posto cobra.
+   tipo: 'ruim' (só há o mal menor), 'bom' (ganho com preço pequeno), 'risco' (muito bom ou muito ruim) */
+const TIPOS={ruim:'Má notícia',bom:'Sorte',risco:'Aposta'};
 const DILEMAS=[
- {pessoa:1,t:'Cirurgia no escuro',x:'Há um kit cirúrgico e luz para uma operação só.',dica:'70%: vida cheia. 30%: cai.',
-  f:(S,p)=>chance(.7)?`${p.nome} saiu novo: +${cura(p,99)} de vida.`:`A cirurgia deu errado. ${tomba(p,99)}`},
- {pessoa:1,t:'A isca',x:'Alguém pode arrastar a horda para longe.',dica:'Horda -10. Quem for perde 7.',
-  f:(S,p)=>{S.extra-=10;return `Horda -10. ${tomba(p,7)}`}},
- {pessoa:1,t:'O posto médico',x:'Equipamento para uma enfermaria, do outro lado da cidade. Vai uma pessoa.',dica:'65%: enfermaria, perde 4. 35%: perde 9, sem nada.',
-  f:(S,p)=>chance(.65)?`${ergue(S,'enfermaria')} ${tomba(p,4)}`:`Voltou de mãos vazias. ${tomba(p,9)}`},
- {pessoa:1,t:'O sabotador',x:'Cortaram a cerca por dentro. Quem passa a noite do lado de fora?',dica:'O expulso perde 6. 50%: era ele, defesa +10.',
-  f:(S,p)=>{const d=tomba(p,6);return chance(.5)?`Era ${p.nome}. Sem sabotagem: ${muro(S,10)} ${d}`:`Era inocente. ${d} O culpado agiu de novo: ${muro(S,-5)}`}},
- {pessoa:1,t:'O soro',x:'Uma dose experimental. A briga por ela já começou.',dica:'Um fica com vida cheia. Os outros perdem 3.',
-  f:(S,p)=>{const v=cura(p,99);todosPerdem(S,3,p);return `${p.nome}: +${v} de vida. Os outros perderam até 3 na briga.`}},
- {pessoa:1,t:'Guarda no telhado',x:'Um posto de tiro precisa ser montado sob a chuva, à vista deles.',dica:'Torre de vigia. Quem subir perde 6.',
-  f:(S,p)=>`${ergue(S,'torre')} ${tomba(p,6)}`},
- {pessoa:1,t:'Uma noite de verdade',x:'Só uma pessoa pode dormir. O posto dela fica vazio.',dica:'Ela fica com vida cheia. Defesa -7.',
-  f:(S,p)=>`${p.nome}: +${cura(p,99)} de vida. ${muro(S,-7)}`},
- {t:'O hospital',x:'Luzes acesas no hospital abandonado.',ops:[
-  ['Invadir','60%: enfermaria e todos +4. 40%: dois perdem 7.',S=>{if(chance(.6)){curaTodos(S,4);return `${ergue(S,'enfermaria')} Todos recuperaram até 4.`}return `Era uma armadilha. ${tombaAlguem(S,7)} ${tombaAlguem(S,7)}`}],
-  ['Ficar','A febre se espalha: todos -3.',S=>{todosPerdem(S,3);return 'A febre passou de um para o outro: até -3 cada.'}]]},
- {t:'O caminhão de concreto',x:'Parado a duas quadras, ainda com a chave.',ops:[
-  ['Trazer até a base','Defesa +14. O motor atrai: horda +10.',S=>`${muro(S,14)} ${horda(S,10)}`],
-  ['Levar o que der nas costas','Defesa +6. Um perde 5.',S=>`${muro(S,6)} ${tombaAlguem(S,5)}`]]},
- {t:'A médica ferida',x:'Ela sangra no portão e diz que sabe tratar qualquer um.',ops:[
-  ['Acolher','Todos curados (+8). Comida -10.',S=>{curaTodos(S,8);return `Todos recuperaram até 8. Comida -${-mexe(S,'comida',-10)}.`}],
-  ['Tomar a maleta','Remédio +4. Os gritos: horda +9.',S=>`Remédio +${mexe(S,'remedio',4)}. ${horda(S,9)}`]]},
- {t:'O gerador',x:'Um gerador velho no porão do vizinho.',ops:[
-  ['Ligar os holofotes','Torre de vigia. Horda +10.',S=>`${ergue(S,'torre')} ${horda(S,10)}`],
-  ['Eletrificar a cerca','70%: defesa +12. 30%: choque, um perde 9.',S=>chance(.7)?muro(S,12):`Curto-circuito. ${tombaAlguem(S,9)}`]]},
- {t:'A estufa',x:'A estufa da esquina ainda está verde. Tem gente rondando.',ops:[
-  ['Tomar à força','65%: horta. 35%: dois perdem 6.',S=>chance(.65)?ergue(S,'horta'):`Estavam armados. ${tombaAlguem(S,6)} ${tombaAlguem(S,6)}`],
-  ['Queimar para abrir visão','Horda -8. A fumaça: todos -2.',S=>{S.extra-=8;todosPerdem(S,2);return 'Horda -8. Fumaça nos pulmões: até -2 cada.'}]]},
- {t:'A caixa d’água',x:'Uma caixa enorme no alto do prédio ao lado.',ops:[
-  ['Trazer e instalar','Coletor de chuva. 40%: um perde 8.',S=>`${ergue(S,'coletor')} ${chance(.4)?tombaAlguem(S,8):'Ninguém se feriu.'}`],
-  ['Banho e curativos lá mesmo','Todos +5. Defesa -6, a base ficou vazia.',S=>{curaTodos(S,5);return `Todos recuperaram até 5. ${muro(S,-6)}`}]]},
- {t:'O culto',x:'Vinte pessoas de branco oferecem um mutirão.',ops:[
-  ['Aceitar','65%: defesa +15. 35%: traição, levam muito.',S=>chance(.65)?muro(S,15):`Traição. Comida -${-mexe(S,'comida',-12)}, remédio -${-mexe(S,'remedio',-3)}. ${muro(S,-5)}`],
-  ['Recusar','Eles voltam com os mortos: horda +9.',S=>horda(S,9)]]},
- {t:'Exaustão',x:'Ninguém aguenta mais, e a grade está cedendo.',ops:[
-  ['Todos dormem','Todos +7. Defesa -10.',S=>{curaTodos(S,7);return `Todos recuperaram até 7. ${muro(S,-10)}`}],
-  ['Turno dobrado','Defesa +11. Todos -4.',S=>{todosPerdem(S,4);return `${muro(S,11)} Cada um perdeu até 4.`}]]},
- {t:'Os explosivos',x:'Uma caixa de dinamite suando.',ops:[
-  ['Minar a rua','Horda -15. 35%: explode cedo, defesa -10.',S=>{if(chance(.35))return `Explodiu cedo. ${muro(S,-10)} ${tombaAlguem(S,6)}`;S.extra-=15;return 'Horda -15.'}],
-  ['Desmontar pela pólvora','Munição +8. 30%: um cai.',S=>`Munição +${mexe(S,'municao',8)}. ${chance(.3)?tombaAlguem(S,99):''}`]]},
- {t:'O rádio militar',x:'Uma voz oferece apoio aéreo se vocês acenderem sinalizadores.',ops:[
-  ['Acender','60%: todos com vida cheia. 40%: horda +14.',S=>{if(chance(.6)){curaTodos(S,99);return 'Caiu um caixote médico. Todos com vida cheia.'}return `Ninguém veio. Os mortos, sim. ${horda(S,14)}`}],
-  ['Desligar','Ninguém dorme: todos -3.',S=>{todosPerdem(S,3);return 'Ninguém dormiu: até -3 cada.'}]]},
- {t:'A oficina',x:'Chapas de aço numa oficina cheia de mortos.',ops:[
-  ['Entrar','Defesa +12. Dois perdem 4.',S=>`${muro(S,12)} ${tombaAlguem(S,4)} ${tombaAlguem(S,4)}`],
-  ['Atear fogo e esperar','Horda -6. Um bairro em chamas: defesa -5.',S=>{S.extra-=6;return `Horda -6. ${muro(S,-5)}`}]]},
- {t:'Antibiótico vencido',x:'Uma caixa sem rótulo legível. Há febre na casa.',ops:[
-  ['Todos tomam','60%: vida cheia. 40%: todos -5.',S=>{if(chance(.6)){curaTodos(S,99);return 'Funcionou. Todos com vida cheia.'}todosPerdem(S,5);return 'Estragado. Até -5 cada.'}],
-  ['Jogar fora','A febre segue: todos -2.',S=>{todosPerdem(S,2);return 'A febre cobrou: até -2 cada.'}]]},
- {t:'A garagem',x:'As vigas da garagem dariam um muro novo.',ops:[
-  ['Demolir','Defesa +16. Uma obra pode cair junto.',S=>`${muro(S,16)} ${desaba(S)}`],
-  ['Deixar em pé','Vira dormitório: todos +4. Horda +6.',S=>{curaTodos(S,4);return `Todos recuperaram até 4. ${horda(S,6)}`}]]},
- {t:'Incêndio',x:'Fogo na despensa, subindo para o telhado.',ops:[
-  ['Apagar no braço','Salva tudo. Dois perdem 7.',S=>`Fogo apagado. ${tombaAlguem(S,7)} ${tombaAlguem(S,7)}`],
-  ['Deixar queimar','Perde uma obra e metade da comida.',S=>`${desaba(S)} Comida -${-mexe(S,'comida',-Math.ceil(S.r.comida/2))}.`]]},
- {t:'O abrigo vizinho',x:'O grupo da rua de trás propõe juntar as defesas.',ops:[
-  ['Juntar','Defesa +12. Mais bocas: comida e água -8.',S=>`${muro(S,12)} Comida -${-mexe(S,'comida',-8)}, água -${-mexe(S,'agua',-8)}.`],
-  ['Atacar o abrigo','50%: enfermaria e remédios. 50%: dois perdem 8.',S=>chance(.5)?`${ergue(S,'enfermaria')} Remédio +${mexe(S,'remedio',3)}.`:`Perderam a briga. ${tombaAlguem(S,8)} ${tombaAlguem(S,8)}`]]},
- {t:'O ninho',x:'Um porão cheio deles, bem embaixo da casa.',ops:[
-  ['Limpar agora','Horda -9. Todos -4.',S=>{S.extra-=9;todosPerdem(S,4);return 'Horda -9. Cada um perdeu até 4.'}],
-  ['Lacrar o porão','Sucata -5. 40%: eles sobem, um cai.',S=>`Sucata -${-mexe(S,'sucata',-5)}. ${chance(.4)?'Subiram. '+tombaAlguem(S,99):'O lacre segurou.'}`]]},
- {t:'Horta envenenada',x:'Acharam fertilizante industrial. Muito forte.',ops:[
-  ['Usar','Horta. 40%: todos -4.',S=>{const t=ergue(S,'horta');if(chance(.4)){todosPerdem(S,4);return `${t} Intoxicação: até -4 cada.`}return t}],
-  ['Trocar por curativos','Todos +3. Os nômades voltam: horda +6.',S=>{curaTodos(S,3);return `Todos recuperaram até 3. ${horda(S,6)}`}]]}
+ {tipo:'ruim',pessoa:1,t:'Manga rasgada',x:'Alguém voltou do mato escondendo o braço. Ninguém viu o que houve.',dica:'Quem for trancado no quartinho perde 5.',
+  f:(S,p)=>`${chance(.5)?'Era só arame farpado.':'Havia marca de dente. Cortaram a febre a tempo.'} ${tomba(p,5)}`},
+ {tipo:'ruim',pessoa:1,t:'O refém do posto',x:'O bando do posto quer um de vocês até o sol nascer. Ou queimam a casa.',dica:'Quem for perde 6.',
+  f:(S,p)=>`${p.nome} voltou calado e sem os sapatos. ${tomba(p,6)}`},
+ {tipo:'ruim',pessoa:1,t:'No fundo do poço',x:'A bomba engasgou em alguma coisa lá embaixo. Alguém tem que descer.',dica:'Quem descer perde 5.',
+  f:(S,p)=>`Era um sapato. Com o pé. A bomba voltou. ${tomba(p,5)}`},
+ {tipo:'ruim',t:'Cupim na viga',x:'A viga mestra esfarela na mão. A casa do seu avô está cansada.',ops:[
+  ['Escorar','Sucata -6, defesa -3.',S=>`Escoraram como deu. Sucata -${-mexe(S,'sucata',-6)}. ${muro(S,-3)}`],
+  ['Deixar ceder','Defesa -10.',S=>`Um pedaço da varanda veio abaixo. ${muro(S,-10)}`]]},
+ {tipo:'ruim',t:'Água amarela',x:'A água saiu cor de ferrugem e cheirando a velório.',ops:[
+  ['Ferver tudo','Sucata -4, água -6.',S=>`Queimaram cadeiras no fogão. Sucata -${-mexe(S,'sucata',-4)}, água -${-mexe(S,'agua',-6)}.`],
+  ['Beber assim mesmo','Todos -4.',S=>{todosPerdem(S,4);return 'Fila no banheiro a noite toda: até -4 cada.'}]]},
+ {tipo:'ruim',t:'A sirene da usina',x:'Ela disparou sozinha. O vale inteiro levantou a cabeça.',ops:[
+  ['Ir desligar','Um perde 6, horda +3.',S=>`Calou. ${tombaAlguem(S,6)} ${horda(S,3)}`],
+  ['Esperar parar','Horda +9.',S=>`Tocou por duas horas. ${horda(S,9)}`]]},
+ {tipo:'ruim',t:'Praga no celeiro',x:'Os ratos não têm mais medo. Alguns não têm mais olhos.',ops:[
+  ['Queimar o celeiro','Perde uma obra ou parte da defesa.',S=>`O fogo pulou a cerca. ${desaba(S)}`],
+  ['Conviver','Metade da comida se vai.',S=>`Roeram até as latas. Comida -${-mexe(S,'comida',-Math.ceil(S.r.comida/2))}.`]]},
+ {tipo:'bom',t:'Dona Cida no portão',x:'A benzedeira atravessou o vale a pé. Nenhum morto encostou nela.',ops:[
+  ['Chá e reza','Todos +5. Comida -3.',S=>{curaTodos(S,5);return `Dormiram sem sonhar: até +5 cada. Comida -${-mexe(S,'comida',-3)}.`}],
+  ['Pedir as sementes','Horta. Água -3.',S=>`${ergue(S,'horta')} Água -${-mexe(S,'agua',-3)}.`]]},
+ {tipo:'bom',pessoa:1,t:'Sopa e porta trancada',x:'Sobrou um quarto seco, um colchão e uma panela quente. Para um.',dica:'Um fica com vida cheia. Comida -3.',
+  f:(S,p)=>`${p.nome} acordou outra pessoa: +${cura(p,99)} de vida. Comida -${-mexe(S,'comida',-3)}.`},
+ {tipo:'bom',pessoa:1,t:'Parabéns pra você',x:'É aniversário de alguém. Ou pelo menos é o que todos dizem.',dica:'O aniversariante: +6. Os outros: +2. Comida -4.',
+  f:(S,p)=>{depe(S).forEach(q=>cura(q,q===p?6:2));return `Cantaram baixinho para ${p.nome}. Todos mais inteiros. Comida -${-mexe(S,'comida',-4)}.`}},
+ {tipo:'bom',t:'Seu Nelson na frequência',x:'O radioamador da serra ainda está vivo. E tem um esconderijo.',ops:[
+  ['Pedir material','Defesa +10. Horda +3.',S=>`Chapas e arame no lugar marcado. ${muro(S,10)} ${horda(S,3)}`],
+  ['Pedir remédio','Remédio +4. Horda +3.',S=>`A caixa estava lá. Remédio +${mexe(S,'remedio',4)}. ${horda(S,3)}`]]},
+ {tipo:'bom',t:'Carreta tombada',x:'Uma carreta de mudança na curva. O motorista já não se importa.',ops:[
+  ['Levar as portas de ferro','Defesa +10. Um perde 2.',S=>`${muro(S,10)} ${tombaAlguem(S,2)}`],
+  ['Levar os colchões','Todos +5. Um perde 2.',S=>{curaTodos(S,5);return `Primeira noite macia: até +5 cada. ${tombaAlguem(S,2)}`}]]},
+ {tipo:'bom',t:'Chuva limpa',x:'Pela primeira vez em semanas, a chuva não fede.',ops:[
+  ['Montar calhas','Coletor de chuva. Sucata -3.',S=>`${ergue(S,'coletor')} Sucata -${-mexe(S,'sucata',-3)}.`],
+  ['Tomar banho','Todos +4. Defesa -2.',S=>{curaTodos(S,4);return `Alguém até riu. Até +4 cada. ${muro(S,-2)}`}]]},
+ {tipo:'bom',t:'Caramelo',x:'Um vira-lata caramelo decidiu que a casa é dele.',ops:[
+  ['Cão de guarda','Horda -6. Comida -4.',S=>{S.extra-=6;return `Ele late antes de qualquer um ver. Horda -6. Comida -${-mexe(S,'comida',-4)}.`}],
+  ['Cão de colo','Todos +3. Comida -4.',S=>{curaTodos(S,3);return `Dorme encostado nos feridos: até +3 cada. Comida -${-mexe(S,'comida',-4)}.`}]]},
+ {tipo:'risco',t:'Hospital Santa Rita',x:'A luz do terceiro andar acendeu. A Dra. Helena sumiu lá.',ops:[
+  ['Subir','55%: enfermaria e todos +6. 45%: dois perdem 8.',S=>{if(chance(.55)){curaTodos(S,6);return `Helena deixou tudo arrumado. ${ergue(S,'enfermaria')} Até +6 cada.`}return `Quem acendeu a luz não era ela. ${tombaAlguem(S,8)} ${tombaAlguem(S,8)}`}],
+  ['Só a farmácia','70%: remédio +3. 30%: um perde 6.',S=>chance(.7)?`Prateleira esquecida. Remédio +${mexe(S,'remedio',3)}.`:`Algo saiu de trás do balcão. ${tombaAlguem(S,6)}`]]},
+ {tipo:'risco',t:'O helicóptero caído',x:'Era o resgate de outra família. A carga ainda está lacrada.',ops:[
+  ['Abrir a carga','50%: todos com vida cheia. 50%: horda +12.',S=>{if(chance(.5)){curaTodos(S,99);return 'Kit militar completo. Todos com vida cheia.'}return `O alarme da caixa gritou. ${horda(S,12)}`}],
+  ['Só a lataria','Defesa +6. Um perde 4.',S=>`${muro(S,6)} ${tombaAlguem(S,4)}`]]},
+ {tipo:'risco',pessoa:1,t:'O porão do Coronel',x:'Ele guardava de tudo lá embaixo. Também guardava a família.',dica:'60%: defesa +14. 40%: cai.',
+  f:(S,p)=>chance(.6)?`${p.nome} subiu arrastando grades de ferro. ${muro(S,14)}`:`A família ainda estava lá. ${tomba(p,99)}`},
+ {tipo:'risco',pessoa:1,t:'A antena da serra',x:'De lá se vê o vale inteiro. A escada está podre.',dica:'55%: torre e horda -8. 45%: perde 9.',
+  f:(S,p)=>{if(chance(.55)){S.extra-=8;return `${p.nome} chegou ao topo. ${ergue(S,'torre')} Horda -8.`}return `O degrau quebrou. ${tomba(p,9)}`}},
+ {tipo:'risco',t:'Os irmãos da Capela',x:'Vinte pessoas de branco oferecem um mutirão. Sorriem demais.',ops:[
+  ['Aceitar','60%: defesa +15. 40%: levam tudo.',S=>chance(.6)?`Rezaram e martelaram até o fim. ${muro(S,15)}`:`Era dízimo forçado. Comida -${-mexe(S,'comida',-12)}, remédio -${-mexe(S,'remedio',-3)}. ${muro(S,-6)}`],
+  ['Recusar','Horda +6.',S=>`Voltaram cantando, com os mortos atrás. ${horda(S,6)}`]]},
+ {tipo:'risco',t:'O frasco azul',x:'Rótulo da usina: "protótipo". Seu Nelson jura que cura.',ops:[
+  ['Todos tomam','55%: vida cheia. 45%: todos -5.',S=>{if(chance(.55)){curaTodos(S,99);return 'As feridas fecharam na hora. Todos com vida cheia.'}todosPerdem(S,5);return 'Vomitaram azul até clarear. Até -5 cada.'}],
+  ['Jogar fora','A dúvida pesa: todos -1.',S=>{todosPerdem(S,1);return 'Ninguém parou de pensar no frasco. Até -1 cada.'}]]},
+ {tipo:'risco',t:'A ponte do Arrependido',x:'Dinamite velha e um único caminho para o vale.',ops:[
+  ['Explodir','60%: horda -16. 40%: defesa -12.',S=>{if(chance(.6)){S.extra-=16;return 'A ponte caiu cheia deles. Horda -16.'}return `Explodiu cedo, perto de casa. ${muro(S,-12)}`}],
+  ['Guardar a pólvora','Munição +5. Um perde 3.',S=>`Munição +${mexe(S,'municao',5)}. ${tombaAlguem(S,3)}`]]}
 ];
 /* opções do dilema atual: [rótulo, dica] */
 function opcoesDil(S){
@@ -682,8 +678,8 @@ function apurar(S,votos){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
-const PREF='sete-noites-v7-';
-const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v6/',VALIDADE=172800; /* sala expira em 48h */
+const PREF='sete-noites-v8-';
+const BROKER='wss://broker.emqx.io:8084/mqtt',RAIZ='sete-noites/v7/',VALIDADE=172800; /* sala expira em 48h */
 const limpaCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
 let sala=limpaCodigo(new URLSearchParams(location.search).get('sala'));
 let menu=sala?'entrar':'inicio';
@@ -937,7 +933,7 @@ function telaIntro(){
 }
 function telaDilema(){
  const S=G.S,D=S.dil,X=DILEMAS[D.i],ops=opcoesDil(S);
- let h=topo(S)+`<div class="card dilema"><h2>${X.t}</h2><p>${X.x}</p>${X.pessoa?`<p class="rust">${X.dica}</p>`:''}</div>`;
+ let h=topo(S)+`<div class="card dilema ${X.tipo}"><span class="tipo">${TIPOS[X.tipo]}</span><h2>${X.t}</h2><p>${X.x}</p>${X.pessoa?`<p class="rust">${X.dica}</p>`:''}</div>`;
  if(D.res){
   h+=`<div class="card"><h3>Venceu: ${esc(ops[D.op][0])}${D.empate?' (empate, decidido na sorte)':''}</h3><p>${esc(D.res)}</p>${ops.map((o,i)=>`<div class="row"><span>${esc(o[0])}</span><b>${+D.conta[i]} voto${D.conta[i]===1?'':'s'}</b></div>`).join('')}</div>`;
   return h+botaoSeguir('Continuar');
